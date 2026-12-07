@@ -1,0 +1,148 @@
+<view class="container">
+  <!-- 未登录状态 -->
+  <view class="login-card" wx:if="{{!isLoggedIn}}">
+    <view class="login-content">
+      <text class="login-icon">👤</text>
+      <text class="login-title">欢迎使用智课笔记</text>
+      <text class="login-desc">登录后可以保存学习记录</text>
+      <button class="login-btn" bindtap="wxLogin">微信登录</button>
+    </view>
+  </view>
+
+  <!-- 已登录状态 -->
+  <view class="profile-content" wx:if="{{isLoggedIn}}">
+    <!-- 用户信息：头像/昵称/坚持学习天数 -->
+    <view class="user-card">
+      <image class="avatar" src="{{userInfo.avatarUrl}}" mode="aspectFill"></image>
+      <view class="user-info">
+        <text class="user-name">{{userInfo.nickName}}</text>
+        <text class="user-days">已坚持学习 {{stats.studyDays}} 天</text>
+      </view>
+    </view>
+
+    <!-- 学习统计 -->
+    <view class="stats-card">
+      <view class="stats-header">
+        <text class="stats-title">学习统计</text>
+      </view>
+      <view class="stats-grid">
+        <view class="stat-item">
+          <text class="stat-value">{{stats.totalNotes}}</text>
+          <text class="stat-label">笔记总数</text>
+        </view>
+        <view class="stat-item">
+          <text class="stat-value">{{stats.totalCourses}}</text>
+          <text class="stat-label">课程数量</text>
+        </view>
+        <view class="stat-item">
+          <text class="stat-value">{{stats.studyHours}}</text>
+          <text class="stat-label">学习时长(h)</text>
+        </view>
+        <view class="stat-item">
+          <text class="stat-value">{{stats.qaCount}}</text>
+          <text class="stat-label">答疑次数</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- AI 学习画像（user_profile 薄弱点标签） -->
+    <view class="profile-ai-card">
+      <view class="stats-header">
+        <text class="stats-title">AI 学习画像</text>
+        <text class="stats-sub">基于错题与答疑记录生成</text>
+      </view>
+      <view class="tag-cloud" wx:if="{{weakTags.length > 0}}">
+        <text class="weak-tag" wx:for="{{weakTags}}" wx:key="*this">{{item}}</text>
+      </view>
+      <view class="tag-empty" wx:else>
+        <text class="tag-empty-text">继续学习和练习后，这里会浮现你的高频错因与薄弱点</text>
+      </view>
+    </view>
+
+    <!-- 我的资产 -->
+    <view class="menu-card">
+      <view class="menu-header">
+        <text class="menu-title">我的资产</text>
+      </view>
+      <view class="menu-list">
+        <view class="menu-item" bindtap="goToNotes">
+          <text class="menu-icon">📝</text>
+          <text class="menu-name">我的笔记</text>
+          <text class="menu-count">{{stats.totalNotes > 0 ? stats.totalNotes : ''}}</text>
+          <text class="menu-arrow">></text>
+        </view>
+        <view class="menu-item" bindtap="goToCourses">
+          <text class="menu-icon">📚</text>
+          <text class="menu-name">课程管理</text>
+          <text class="menu-count">{{stats.totalCourses > 0 ? stats.totalCourses : ''}}</text>
+          <text class="menu-arrow">></text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 基础设置 -->
+    <view class="settings-card">
+      <view class="settings-header">
+        <text class="settings-title">基础设置</text>
+      </view>
+      <view class="settings-list">
+        <view class="setting-item" bindtap="toggleSetting" data-id="reminder">
+          <text class="setting-icon">⏰</text>
+          <text class="setting-name">学习提醒</text>
+          <text class="setting-value">每日 08:00</text>
+          <text class="setting-arrow">></text>
+        </view>
+        <view class="setting-item" bindtap="toggleSetting" data-id="backup">
+          <text class="setting-icon">💾</text>
+          <text class="setting-name">数据备份</text>
+          <text class="setting-value">导出/导入</text>
+          <text class="setting-arrow">></text>
+        </view>
+        <view class="setting-item" bindtap="goToHelp">
+          <text class="setting-icon">❓</text>
+          <text class="setting-name">帮助中心</text>
+          <text class="setting-arrow">></text>
+        </view>
+        <view class="setting-item" bindtap="showAbout">
+          <text class="setting-icon">ℹ️</text>
+          <text class="setting-name">关于我们</text>
+          <text class="setting-value">v{{version}}</text>
+          <text class="setting-arrow">></text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 隐藏开发者工具：连续点击版本号 5 次展开 -->
+    <view class="debug-region" wx:if="{{showDevTools}}">
+      <view class="debug-header">开发者工具</view>
+      <view class="action-item" bindtap="goToConfig">
+        <text class="action-icon">⚙️</text>
+        <text class="action-name">API配置</text>
+      </view>
+      <view class="action-item" bindtap="goToCloudStorage">
+        <text class="action-icon">☁️</text>
+        <text class="action-name">云存储管理</text>
+      </view>
+      <view class="action-item" bindtap="cleanupDuplicates">
+        <text class="action-icon">🧹</text>
+        <text class="action-name">清理重复数据</text>
+      </view>
+      <view class="action-item" bindtap="clearCache">
+        <text class="action-icon">🗑️</text>
+        <text class="action-name">清除缓存</text>
+      </view>
+    </view>
+
+    <!-- 退出登录 -->
+    <view class="logout-card">
+      <view class="action-item" bindtap="logout">
+        <text class="action-name logout-text">退出登录</text>
+      </view>
+    </view>
+
+    <!-- 版本号彩蛋触发区 -->
+    <view class="version-tap-region" bindtap="onVersionTap">
+      <text class="version-text">智课笔记 v{{version}}</text>
+    </view>
+  </view>
+</view>

@@ -1,0 +1,394 @@
+/* pages/mistakes/mistakes.wxss */
+.container {
+  padding: var(--space-md);
+  background: var(--background-color);
+  min-height: 100vh;
+}
+
+/* 双 Tab */
+.tab-bar {
+  display: flex;
+  background: var(--surface-color);
+  border-radius: var(--radius-full);
+  padding: 8rpx;
+  margin-bottom: var(--space-md);
+  box-shadow: var(--shadow-sm);
+}
+
+.tab-item {
+  flex: 1;
+  text-align: center;
+  padding: 16rpx 0;
+  font-size: var(--font-sm);
+  color: var(--text-secondary);
+  border-radius: var(--radius-full);
+  transition: all var(--transition-fast);
+}
+
+.tab-item.active {
+  background: var(--primary-color);
+  color: var(--text-inverse);
+  font-weight: 700;
+}
+
+/* 锦囊提示条 */
+.skills-tip {
+  background: var(--primary-bg);
+  border-radius: var(--radius-md);
+  padding: var(--space-sm) var(--space-md);
+  margin-bottom: var(--space-md);
+}
+
+.skills-tip-text {
+  font-size: var(--font-xs);
+  color: var(--primary-dark);
+  line-height: 1.6;
+}
+
+/* 锦囊卡片 */
+.skill-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.skill-card {
+  background: var(--surface-color);
+  border-radius: var(--radius-lg);
+  padding: var(--space-md);
+  box-shadow: var(--shadow-sm);
+}
+
+.skill-header {
+  margin-bottom: var(--space-sm);
+}
+
+.skill-title {
+  display: block;
+  margin-top: 12rpx;
+  font-size: var(--font-base);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.skill-row {
+  margin-bottom: var(--space-sm);
+}
+
+.skill-key {
+  color: var(--primary-dark);
+  font-weight: 600;
+}
+
+.skill-pitfall {
+  color: var(--error-color);
+}
+
+.skill-steps {
+  border-top: 1px solid var(--border-light);
+  padding-top: var(--space-sm);
+}
+
+.step-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12rpx;
+  margin-top: 12rpx;
+}
+
+.step-no {
+  flex-shrink: 0;
+  width: 36rpx;
+  height: 36rpx;
+  line-height: 36rpx;
+  text-align: center;
+  border-radius: 50%;
+  background: var(--primary-bg);
+  color: var(--primary-color);
+  font-size: var(--font-xs);
+  font-weight: 700;
+}
+
+.step-text {
+  flex: 1;
+  font-size: var(--font-sm);
+  color: var(--text-primary);
+  line-height: 1.5;
+}
+
+/* 统计卡片 */
+.stats-card {
+  display: flex;
+  justify-content: space-around;
+  background: var(--surface-color);
+  border-radius: var(--radius-lg);
+  padding: var(--space-lg);
+  margin-bottom: var(--space-md);
+  box-shadow: var(--shadow-sm);
+}
+
+.stat-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.stat-num {
+  font-size: var(--font-xl);
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.stat-pending {
+  color: var(--error-color);
+}
+
+.stat-fixed {
+  color: var(--success-color);
+}
+
+.stat-label {
+  font-size: var(--font-xs);
+  color: var(--text-secondary);
+  margin-top: 8rpx;
+}
+
+/* 筛选与操作栏 */
+.filter-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--space-md);
+}
+
+.filter-item {
+  background: var(--surface-color);
+  padding: 12rpx 24rpx;
+  border-radius: var(--radius-full);
+  display: flex;
+  align-items: center;
+  font-size: var(--font-sm);
+  box-shadow: var(--shadow-sm);
+}
+
+.filter-label {
+  color: var(--text-tertiary);
+}
+
+.filter-value {
+  color: var(--text-primary);
+  font-weight: 600;
+  margin: 0 8rpx;
+}
+
+.filter-arrow {
+  color: var(--text-placeholder);
+  font-size: 20rpx;
+}
+
+.review-btn {
+  background: var(--gradient-primary);
+  color: var(--text-inverse);
+  font-size: var(--font-sm);
+  font-weight: 600;
+  border-radius: var(--radius-full);
+  padding: 12rpx 32rpx;
+  margin: 0;
+  box-shadow: var(--shadow-glow);
+}
+
+.review-btn[disabled] {
+  background: var(--gray-200);
+  color: var(--text-tertiary);
+  box-shadow: none;
+}
+
+/* 错题列表 */
+.mistake-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.mistake-card {
+  background: var(--surface-color);
+  border-radius: var(--radius-lg);
+  padding: var(--space-md);
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--transition-fast);
+}
+
+.mistake-card:active {
+  transform: scale(0.98);
+}
+
+.mistake-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--space-md);
+}
+
+.course-tag {
+  font-size: var(--font-xs);
+  color: var(--primary-dark);
+  background: var(--primary-bg);
+  padding: 4rpx 12rpx;
+  border-radius: var(--radius-sm);
+}
+
+.status-badge {
+  font-size: var(--font-xs);
+  padding: 4rpx 12rpx;
+  border-radius: var(--radius-sm);
+}
+
+.status-pending {
+  color: var(--error-color);
+  background: var(--error-bg);
+}
+
+.status-fixed {
+  color: var(--success-color);
+  background: var(--success-bg);
+}
+
+/* 内容区域 */
+.mistake-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-md);
+}
+
+.question, .wrong-answer, .correct-answer, .ai-analysis, .similar-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+
+.label {
+  font-size: var(--font-xs);
+  color: var(--text-tertiary);
+  font-weight: 600;
+}
+
+.text {
+  font-size: var(--font-sm);
+  color: var(--text-primary);
+  line-height: 1.5;
+}
+
+.wrong-answer .text {
+  color: var(--error-color);
+}
+
+.correct-answer .text {
+  color: var(--success-color);
+}
+
+.ai-analysis {
+  background: var(--gray-50);
+  padding: var(--space-sm);
+  border-radius: var(--radius-md);
+  margin-top: var(--space-xs);
+}
+
+.strategy {
+  margin-top: 8rpx;
+  color: var(--primary-dark);
+}
+
+/* 底部操作 */
+.mistake-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px solid var(--border-light);
+  padding-top: var(--space-sm);
+}
+
+.time {
+  font-size: var(--font-xs);
+  color: var(--text-placeholder);
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-sm);
+}
+
+.action-btn {
+  font-size: var(--font-xs);
+  padding: 8rpx 20rpx;
+  border-radius: var(--radius-full);
+  margin: 0;
+  background: var(--gray-100);
+  color: var(--text-secondary);
+}
+
+.fix-btn {
+  background: var(--success-bg);
+  color: var(--success-color);
+}
+
+.retry-btn {
+  background: var(--primary-bg);
+  color: var(--primary-color);
+}
+
+.delete-btn {
+  background: transparent;
+  color: var(--text-placeholder);
+}
+
+/* 缺省页 */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-2xl) 0;
+}
+
+.empty-icon {
+  width: 160rpx;
+  height: 160rpx;
+  opacity: 0.3;
+  margin-bottom: var(--space-md);
+}
+
+.empty-text {
+  font-size: var(--font-base);
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: var(--space-xs);
+}
+
+.empty-hint {
+  font-size: var(--font-sm);
+  color: var(--text-tertiary);
+  text-align: center;
+}
+
+/* 加载 */
+.loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--space-xl) 0;
+  color: var(--text-tertiary);
+  font-size: var(--font-sm);
+}
+
+.loading-spinner {
+  width: 40rpx;
+  height: 40rpx;
+  border: 4rpx solid var(--border-color);
+  border-top-color: var(--primary-color);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  margin-bottom: var(--space-sm);
+}
+
+.empty-emoji { font-size: 72rpx; display: block; text-align: center; margin-bottom: 16rpx; }

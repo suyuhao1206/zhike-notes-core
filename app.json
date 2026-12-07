@@ -1,0 +1,65 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/course/course",
+    "pages/notes/notes",
+    "pages/note/note",
+    "pages/note-edit/note-edit",
+    "pages/record/record",
+    "pages/qa/qa",
+    "pages/review/review",
+    "pages/courses/courses",
+    "pages/profile/profile",
+    "pages/config/config",
+    "pages/search/search",
+    "pages/backup/backup",
+    "pages/help/help",
+    "pages/mistakes/mistakes",
+    "pages/ocr/ocr",
+    "pages/flashcard/flashcard",
+    "pages/cloud-storage/cloud-storage",
+    "pages/exam/exam",
+    "pages/emergency/emergency"
+  ],
+  "window": {
+    "backgroundTextStyle": "dark",
+    "navigationBarBackgroundColor": "#FFFFFF",
+    "navigationBarTitleText": "智课笔记",
+    "navigationBarTextStyle": "black"
+  },
+  "tabBar": {
+    "color": "#9CA3AF",
+    "selectedColor": "#3390EC",
+    "backgroundColor": "#ffffff",
+    "list": [
+      {
+        "pagePath": "pages/index/index",
+        "text": "课程",
+        "iconPath": "images/home.png",
+        "selectedIconPath": "images/home-active.png"
+      },
+      {
+        "pagePath": "pages/record/record",
+        "text": "速记",
+        "iconPath": "images/mic.png",
+        "selectedIconPath": "images/mic-active.png"
+      },
+      {
+        "pagePath": "pages/review/review",
+        "text": "复习",
+        "iconPath": "images/review.png",
+        "selectedIconPath": "images/review-active.png"
+      },
+      {
+        "pagePath": "pages/profile/profile",
+        "text": "我的",
+        "iconPath": "images/profile.png",
+        "selectedIconPath": "images/profile-active.png"
+      }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "requiredBackgroundModes": ["audio"],
+  "lazyCodeLoading": "requiredComponents"
+}

@@ -1,0 +1,9 @@
+{
+  "name": "dashboardSummary",
+  "version": "1.0.0",
+  "description": "首页聚合：今日复习概览 + 课程统计 + 最近笔记",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "~2.6.3"
+  }
+}

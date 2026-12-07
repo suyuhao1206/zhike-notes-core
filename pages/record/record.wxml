@@ -1,0 +1,135 @@
+<view class="container">
+  <view class="card" wx:if="{{pageError}}">
+    <view class="section-title">录音功能初始化失败</view>
+    <view style="margin-top: 16rpx; color: #ff4d4f; font-size: 26rpx;">{{pageError}}</view>
+    <button style="margin-top: 20rpx;" bindtap="retryInit">重试</button>
+  </view>
+
+  <block wx:if="{{!pageError}}">
+    <!-- 顶部吸顶课程条 -->
+    <view class="course-bar">
+      <block wx:if="{{courseList.length > 0}}">
+        <block wx:if="{{!isRecording}}">
+          <picker class="course-bar-picker" mode="selector" range="{{courseList}}" range-key="name" value="{{courseIndex}}" bindchange="onCourseChange">
+            <view class="course-bar-inner">
+              <text class="course-bar-label">归属课程：</text>
+              <text class="course-bar-name">{{selectedCourseName}}</text>
+              <text class="course-bar-arrow">▾</text>
+            </view>
+          </picker>
+        </block>
+        <block wx:else>
+          <view class="course-bar-inner locked">
+            <text class="course-bar-label">归属课程：</text>
+            <text class="course-bar-name">{{selectedCourseName}}</text>
+            <text class="course-bar-locked-tag">录音中 · 已锁定</text>
+          </view>
+        </block>
+      </block>
+      <block wx:else>
+        <view class="course-bar-inner" bindtap="goCreateCourse">
+          <text class="course-bar-label">还没有课程，</text>
+          <text class="course-bar-create">去新建课程 ›</text>
+        </view>
+      </block>
+    </view>
+
+    <!-- 三段式分段切换器 -->
+    <view class="mode-tabs">
+      <view class="mode-tab {{mode === 'audio' ? 'active' : ''}}" bindtap="switchMode" data-mode="audio">课堂录音</view>
+      <view class="mode-tab {{mode === 'photo' ? 'active' : ''}}" bindtap="switchMode" data-mode="photo">拍图识别</view>
+      <view class="mode-tab {{mode === 'text' ? 'active' : ''}}" bindtap="switchMode" data-mode="text">文字录入</view>
+    </view>
+
+    <!-- 段一：课堂录音 -->
+    <block wx:if="{{mode === 'audio'}}">
+      <!-- 录音控制区域 -->
+      <view class="record-control card">
+        <view class="record-status">
+          <text class="status-icon {{isRecording ? 'recording' : ''}}">
+            {{isRecording ? '🔴' : '⚪'}}
+          </text>
+          <text class="status-text">
+            {{isRecording ? '录音中...' : '点击开始录音'}}
+          </text>
+        </view>
+
+        <view class="record-time" wx:if="{{isRecording}}">
+          <text class="time-text">{{recordingTimeText}}</text>
+        </view>
+
+        <view class="record-btn-wrapper">
+          <view class="record-btn {{isRecording ? 'recording' : ''}}" bindtap="toggleRecord">
+            <text class="btn-icon">{{isRecording ? '⏹️' : '🎤'}}</text>
+            <text class="btn-text">{{isRecording ? '结束录音' : '开始录音'}}</text>
+          </view>
+        </view>
+      </view>
+
+      <!-- 追加到已有笔记：轻量开关行 -->
+      <view class="card append-row" wx:if="{{!isRecording}}">
+        <view class="append-row-main">
+          <text class="append-label">追加到已有笔记</text>
+          <switch checked="{{appendMode}}" bindchange="onAppendModeChange" color="#4a7cf7" />
+        </view>
+        <block wx:if="{{appendMode && noteList.length > 0}}">
+          <picker mode="selector" range="{{noteList}}" range-key="title" value="{{appendNoteIndex || 0}}" bindchange="onAppendNoteChange">
+            <view class="picker append-picker">
+              <text>{{selectedNoteTitle}}</text>
+              <text class="picker-arrow">›</text>
+            </view>
+          </picker>
+        </block>
+      </view>
+
+      <!-- 录音记录列表（最近 5 条 + 进度状态卡） -->
+      <view class="section">
+        <view class="section-title">最近录音记录</view>
+
+        <view class="record-list">
+          <view class="record-item card" wx:for="{{recordList}}" wx:key="id" bindtap="viewRecord" data-id="{{item._id || item.id}}">
+            <view class="record-item-header">
+              <text class="record-course">{{item.courseName}}</text>
+              <view class="record-item-actions">
+                <text class="record-item-time">{{item.createTime}}</text>
+                <text class="record-delete" catchtap="deleteRecord" data-id="{{item.id}}">删除</text>
+              </view>
+            </view>
+            <view class="record-item-info">
+              <text class="record-duration">⏱️ {{item.durationText}}</text>
+              <text class="record-status {{item.status}}">
+                {{item.statusText}}
+              </text>
+            </view>
+          </view>
+
+          <view class="empty-state" wx:if="{{recordList.length === 0}}">
+            <text class="empty-text">还没有录音记录</text>
+          </view>
+        </view>
+      </view>
+    </block>
+
+    <!-- 段二：拍图识别 -->
+    <block wx:if="{{mode === 'photo'}}">
+      <view class="card photo-card">
+        <view class="section-title">拍图识别</view>
+        <view class="photo-desc">进入拍图页后选择拍照或相册图片，AI 识别文字并整理成笔记，自动保存到当前课程。</view>
+        <button class="photo-btn" bindtap="goOcr">📷 去拍图识别</button>
+      </view>
+    </block>
+
+    <!-- 段三：文字录入 -->
+    <block wx:if="{{mode === 'text'}}">
+      <view class="card text-card">
+        <view class="section-title">文字录入</view>
+        <input class="text-title-input" placeholder="标题（可选）" value="{{quickNoteTitle}}" bindinput="onQuickTitleInput" />
+        <textarea class="text-content-input" placeholder="输入笔记正文..." value="{{quickNoteContent}}" bindinput="onQuickContentInput" maxlength="2000" auto-height />
+        <view class="text-actions">
+          <button class="text-save-btn" bindtap="quickSaveNote">⚡ 快速保存</button>
+          <button class="text-editor-btn" bindtap="openFullEditor">打开完整编辑器</button>
+        </view>
+      </view>
+    </block>
+  </block>
+</view>

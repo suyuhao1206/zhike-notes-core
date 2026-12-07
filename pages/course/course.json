@@ -1,0 +1,7 @@
+{
+  "navigationBarTitleText": "课程详情",
+  "enablePullDownRefresh": true,
+  "usingComponents": {
+    "ai-chat": "/components/ai-chat/ai-chat"
+  }
+}

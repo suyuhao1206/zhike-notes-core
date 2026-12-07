@@ -1,0 +1,48 @@
+<!--pages/emergency/emergency.wxml-->
+<view class="page">
+  <view class="page-header">
+    <text class="course-name">{{courseName}}</text>
+    <text class="page-title">考前急救包</text>
+  </view>
+
+  <!-- 等待段 -->
+  <view class="card" wx:if="{{loading}}">
+    <view class="loading-title">正在压缩整门课的精华…</view>
+    <view class="loading-tip">AI 正在提取核心概念、关键公式和解题思路，生成一份适合考前快速过一遍的「2 页纸精华」，大约需要 10-30 秒，请耐心等待。</view>
+  </view>
+
+  <!-- 空态：课程无笔记 -->
+  <view class="card" wx:if="{{empty}}">
+    <view class="state-title">该课程还没有足够的笔记</view>
+    <view class="state-tip">急救包需要基于课程笔记生成精华内容，请先添加笔记后再试。</view>
+    <button class="ghost-btn" bindtap="retry">重新检查</button>
+  </view>
+
+  <!-- 失败态 -->
+  <view class="card" wx:if="{{failed}}">
+    <view class="state-title">生成失败</view>
+    <view class="state-tip">{{errorMsg}}</view>
+    <button class="primary-btn" bindtap="retry">重试</button>
+  </view>
+
+  <!-- 结果段：章节手风琴 -->
+  <block wx:if="{{!loading && !failed && !empty}}">
+    <view class="card summary-card" wx:if="{{title}}">
+      <view class="summary-title">{{title}}</view>
+      <view class="summary-tip">点击章节标题展开 / 收起</view>
+    </view>
+
+    <view class="card section-card" wx:for="{{sections}}" wx:key="title">
+      <view class="section-head" bindtap="toggleSection" data-index="{{index}}">
+        <text class="section-name">{{item.title}}</text>
+        <text class="section-arrow {{expanded[index] ? 'arrow-open' : ''}}">›</text>
+      </view>
+      <view class="section-body" wx:if="{{expanded[index]}}">{{item.content}}</view>
+    </view>
+
+    <!-- 底部固定按钮 -->
+    <view class="footer-bar">
+      <button class="primary-btn footer-btn" bindtap="goExam">针对这些考点出题</button>
+    </view>
+  </block>
+</view>

@@ -1,0 +1,121 @@
+<view class="container">
+  <!-- 顶部紧凑信息头 -->
+  <view class="course-header card">
+    <view class="course-title">{{courseInfo.name}}</view>
+    <view class="course-badges">
+      <text class="badge">{{courseInfo.noteCount}} 篇笔记</text>
+      <text class="badge badge-official">官方考点已接入</text>
+    </view>
+    <view class="memory-bar" wx:if="{{memoryText}}" bindtap="toggleMemory">
+      <text class="memory-bar-label">🧠 课程记忆摘要</text>
+      <text class="memory-bar-toggle">{{memoryExpanded ? '收起 ▴' : '展开 ▾'}}</text>
+    </view>
+    <view class="memory-detail" wx:if="{{memoryText && memoryExpanded}}">
+      <text class="memory-text" user-select="true">{{memoryText}}</text>
+    </view>
+  </view>
+
+  <!-- Top Tab Bar -->
+  <view class="tab-bar">
+    <view class="tab-item {{currentTab === 'source' ? 'active' : ''}}" bindtap="switchTab" data-tab="source">笔记</view>
+    <view class="tab-item {{currentTab === 'chat' ? 'active' : ''}}" bindtap="switchTab" data-tab="chat">问 AI</view>
+    <view class="tab-item {{currentTab === 'workbench' ? 'active' : ''}}" bindtap="switchTab" data-tab="workbench">练习</view>
+  </view>
+
+  <!-- Tab Content: 笔记 -->
+  <scroll-view class="tab-content source-content" wx:if="{{currentTab === 'source'}}" scroll-y>
+    <view class="quick-actions">
+      <view class="quick-action-item" bindtap="createTextNote">
+        <text class="qa-icon">✏️</text>
+        <text class="qa-text">新建笔记</text>
+      </view>
+      <view class="quick-action-item" bindtap="recordForCourse">
+        <text class="qa-icon">🎙️</text>
+        <text class="qa-text">录音</text>
+      </view>
+      <view class="quick-action-item" bindtap="photoForCourse">
+        <text class="qa-icon">📷</text>
+        <text class="qa-text">拍图</text>
+      </view>
+    </view>
+
+    <view class="section">
+      <view class="section-header">
+        <text class="section-title">课程笔记</text>
+        <text class="section-action" bindtap="createTextNote">+ 新建</text>
+      </view>
+
+      <view class="note-list">
+        <view class="note-item card" wx:for="{{noteList}}" wx:key="id" bindtap="goToNote" data-id="{{item._id || item.id}}">
+          <view class="note-header">
+            <text class="note-title">{{item.title}}</text>
+            <text class="note-time">{{item.createTime}}</text>
+          </view>
+          <text class="note-summary">{{item.summary}}</text>
+        </view>
+
+        <view class="empty-state" wx:if="{{noteList.length === 0}}">
+          <text class="empty-icon">📝</text>
+          <text class="empty-text">还没有笔记</text>
+          <text class="empty-hint">点击上方「新建笔记」创建第一条笔记</text>
+        </view>
+      </view>
+    </view>
+  </scroll-view>
+
+  <!-- Tab Content: 问 AI（统一流式答疑组件） -->
+  <view class="tab-content chat-content" wx:if="{{currentTab === 'chat'}}">
+    <ai-chat
+      course-id="{{courseInfo.id || courseInfo._id || ''}}"
+      course-name="{{courseInfo.name || ''}}"
+      placeholder="基于本课程提问..."
+      bind:savetonote="onAiChatSaveToNote"
+    />
+  </view>
+
+  <!-- Tab Content: 练习（2x2 卡片） -->
+  <scroll-view class="tab-content workbench-content" wx:if="{{currentTab === 'workbench'}}" scroll-y>
+    <view class="practice-grid">
+      <view class="practice-card" bindtap="generateMindMap">
+        <view class="practice-icon-wrap bg-pink"><text class="practice-icon">🧠</text></view>
+        <text class="practice-title">课程知识脑图</text>
+        <text class="practice-desc">基于课程笔记聚合生成</text>
+      </view>
+      <view class="practice-card" bindtap="generateExam">
+        <view class="practice-icon-wrap bg-cyan"><text class="practice-icon">📝</text></view>
+        <text class="practice-title">生成本课测验</text>
+        <text class="practice-desc">整课知识点检测</text>
+      </view>
+      <view class="practice-card" bindtap="reviewCards">
+        <view class="practice-icon-wrap bg-green"><text class="practice-icon">🃏</text></view>
+        <text class="practice-title">本课背诵闪卡</text>
+        <text class="practice-desc">按课程维度背诵</text>
+      </view>
+      <view class="practice-card" bindtap="openEmergency">
+        <view class="practice-icon-wrap bg-orange"><text class="practice-icon">🚑</text></view>
+        <text class="practice-title">考前急救包</text>
+        <text class="practice-desc">考前快速冲刺</text>
+      </view>
+    </view>
+
+    <view class="workbench-loading" wx:if="{{isGeneratingWorkbench}}">
+      <text class="loading-icon">✨</text>
+      <text class="loading-text">我正在生成{{workbenchTitle}}...</text>
+    </view>
+
+    <view class="workbench-output card" wx:if="{{workbenchOutput}}">
+      <view class="output-header">
+        <text class="output-title">{{workbenchTitle}}</text>
+        <text class="output-copy" bindtap="copyWorkbenchOutput">复制全部</text>
+      </view>
+      <view class="output-body">
+        <text class="output-text" user-select="true">{{workbenchOutput}}</text>
+      </view>
+    </view>
+
+    <view class="workbench-empty" wx:if="{{!workbenchOutput && !isGeneratingWorkbench}}">
+      <text class="empty-hint-icon">🪄</text>
+      <text class="empty-hint-text">点击上方模块即可为整门课生成练习内容！</text>
+    </view>
+  </scroll-view>
+</view>

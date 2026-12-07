@@ -1,0 +1,150 @@
+/* pages/emergency/emergency.wxss */
+.page {
+  min-height: 100vh;
+  background: #F9FAFB;
+  padding: 28rpx;
+  padding-bottom: 180rpx;
+  box-sizing: border-box;
+}
+
+.page-header {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 28rpx;
+}
+
+.course-name {
+  font-size: 26rpx;
+  color: #6B7280;
+  margin-bottom: 8rpx;
+}
+
+.page-title {
+  font-size: 40rpx;
+  font-weight: 700;
+  color: #111827;
+}
+
+.card {
+  background: #FFFFFF;
+  border-radius: 24rpx;
+  padding: 28rpx;
+  margin-bottom: 28rpx;
+  box-shadow: 0 4rpx 16rpx rgba(17, 24, 39, 0.04);
+}
+
+.primary-btn {
+  margin-top: 24rpx;
+  background: #3390EC;
+  color: #FFFFFF;
+  border-radius: 999rpx;
+  font-size: 30rpx;
+  font-weight: 600;
+}
+
+.ghost-btn {
+  margin-top: 24rpx;
+  background: #FFFFFF;
+  color: #3390EC;
+  border: 2rpx solid #3390EC;
+  border-radius: 999rpx;
+  font-size: 30rpx;
+  font-weight: 600;
+}
+
+/* 等待段 */
+.loading-title {
+  font-size: 32rpx;
+  font-weight: 600;
+  color: #374151;
+  margin-bottom: 16rpx;
+}
+
+.loading-tip {
+  font-size: 26rpx;
+  color: #6B7280;
+  line-height: 1.7;
+}
+
+/* 空态 / 失败态 */
+.state-title {
+  font-size: 32rpx;
+  font-weight: 600;
+  color: #374151;
+  margin-bottom: 12rpx;
+}
+
+.state-tip {
+  font-size: 26rpx;
+  color: #6B7280;
+  line-height: 1.7;
+}
+
+/* 摘要卡 */
+.summary-title {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: #3390EC;
+}
+
+.summary-tip {
+  margin-top: 10rpx;
+  font-size: 24rpx;
+  color: #9CA3AF;
+}
+
+/* 手风琴章节 */
+.section-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 28rpx;
+}
+
+.section-name {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #111827;
+}
+
+.section-arrow {
+  font-size: 32rpx;
+  color: #9CA3AF;
+  transform: rotate(0deg);
+  transition: transform 0.2s ease;
+}
+
+.section-arrow.arrow-open {
+  transform: rotate(90deg);
+  color: #3390EC;
+}
+
+.section-body {
+  padding: 0 28rpx 28rpx;
+  font-size: 28rpx;
+  color: #374151;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+/* 底部固定按钮 */
+.footer-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 20rpx 28rpx calc(20rpx + env(safe-area-inset-bottom));
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 -4rpx 16rpx rgba(17, 24, 39, 0.06);
+}
+
+.footer-btn {
+  margin-top: 0;
+  width: 100%;
+}

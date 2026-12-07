@@ -1,0 +1,11 @@
+<!-- pages/qa/qa — 统一 AI 答疑（组件化：流式 + RAG 溯源 + 硬拒答引导） -->
+<view class="qa-container">
+  <ai-chat
+    id="aiChat"
+    course-id="{{courseId || ''}}"
+    course-name="{{courseName || ''}}"
+    note-id="{{noteId || ''}}"
+    placeholder="输入你的问题..."
+    bind:savetonote="onSaveToNote"
+  />
+</view>

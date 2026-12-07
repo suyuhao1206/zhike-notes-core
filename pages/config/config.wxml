@@ -1,0 +1,144 @@
+<view class="container">
+  <!-- 说明卡片 -->
+  <view class="info-card">
+    <text class="info-title">📋 AI 模型配置</text>
+    <text class="info-desc">默认使用小米 MiMo Token Plan，API Key 留空时会回退到本地模拟结果</text>
+    <text class="help-link" bindtap="showHelp">查看配置帮助 ></text>
+  </view>
+
+  <view class="config-card">
+    <view class="card-header">
+      <text class="card-title">小米 MiMo 模型配置</text>
+    </view>
+    <view class="input-group">
+      <text class="input-label">Base URL</text>
+      <input
+        class="input-field"
+        type="text"
+        placeholder="https://token-plan-sgp.xiaomimimo.com/v1"
+        value="{{xiaomi.baseUrl}}"
+        data-field="baseUrl"
+        bindinput="onXiaomiInput"
+      />
+    </view>
+    <view class="input-group">
+      <text class="input-label">API Key</text>
+      <input
+        class="input-field"
+        type="text"
+        password="true"
+        placeholder="请填入小米 Token Plan API Key"
+        value="{{xiaomi.apiKey}}"
+        data-field="apiKey"
+        bindinput="onXiaomiInput"
+      />
+    </view>
+    <view class="input-group">
+      <text class="input-label">模型</text>
+      <input
+        class="input-field"
+        type="text"
+        placeholder="mimo-v2.5-pro"
+        value="{{xiaomi.model}}"
+        data-field="model"
+        bindinput="onXiaomiInput"
+      />
+    </view>
+    <view class="input-group">
+      <text class="input-label">视觉模型</text>
+      <input
+        class="input-field"
+        type="text"
+        placeholder="mimo-v2.5"
+        value="{{xiaomi.visionModel}}"
+        data-field="visionModel"
+        bindinput="onXiaomiInput"
+      />
+    </view>
+  </view>
+
+  <!-- Token配置 -->
+  <view class="config-card">
+    <view class="card-header">
+      <text class="card-title">API Token</text>
+    </view>
+    <view class="input-group">
+      <text class="input-label">Coze Token</text>
+      <input
+        class="input-field"
+        type="text"
+        placeholder="请输入Coze Token"
+        value="{{cozeToken}}"
+        bindinput="onTokenInput"
+      />
+    </view>
+  </view>
+
+  <view class="config-card">
+    <view class="card-header">
+      <text class="card-title">讯飞录音转写配置</text>
+    </view>
+    <view class="input-group">
+      <text class="input-label">讯飞 APPID</text>
+      <input
+        class="input-field"
+        type="text"
+        placeholder="请输入讯飞 APPID"
+        value="{{xfyun.appId}}"
+        data-field="appId"
+        bindinput="onXfyunInput"
+      />
+    </view>
+    <view class="input-group">
+      <text class="input-label">讯飞 APIKey</text>
+      <input
+        class="input-field"
+        type="text"
+        placeholder="请输入讯飞 APIKey"
+        value="{{xfyun.apiKey}}"
+        data-field="apiKey"
+        bindinput="onXfyunInput"
+      />
+    </view>
+    <view class="input-group">
+      <text class="input-label">讯飞 APISecret</text>
+      <input
+        class="input-field"
+        type="text"
+        placeholder="请输入讯飞 APISecret"
+        value="{{xfyun.apiSecret}}"
+        data-field="apiSecret"
+        bindinput="onXfyunInput"
+      />
+    </view>
+  </view>
+
+  <!-- Bot配置 -->
+  <view class="config-card">
+    <view class="card-header">
+      <text class="card-title">Bot ID 配置</text>
+    </view>
+    <view class="input-group" wx:for="{{bots}}" wx:for-item="botId" wx:for-index="botType" wx:key="botType">
+      <text class="input-label">{{botLabels[botType]}}</text>
+      <input
+        class="input-field"
+        type="text"
+        placeholder="请输入Bot ID"
+        value="{{botId}}"
+        data-type="{{botType}}"
+        bindinput="onBotInput"
+      />
+    </view>
+  </view>
+
+  <!-- 按钮组 -->
+  <view class="button-group">
+    <button class="btn-test" bindtap="testConnection">测试连接</button>
+    <button class="btn-save" bindtap="saveConfig">保存配置</button>
+  </view>
+
+  <!-- 提示信息 -->
+  <view class="tips">
+    <text class="tips-text">💡 提示：小米 MiMo、Coze 和讯飞密钥都会保存在本地缓存中，不再依赖云函数环境变量</text>
+  </view>
+</view>

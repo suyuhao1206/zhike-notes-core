@@ -1,0 +1,7 @@
+{
+  "navigationBarTitleText": "AI答疑",
+  "disableScroll": true,
+  "usingComponents": {
+    "ai-chat": "/components/ai-chat/ai-chat"
+  }
+}

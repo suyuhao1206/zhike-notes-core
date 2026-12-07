@@ -1,0 +1,77 @@
+<!-- components/ai-chat 统一 AI 答疑组件 -->
+<view class="ai-chat">
+  <!-- 顶部知识范围条 -->
+  <view class="scope-bar">
+    <text class="scope-text">当前范围：{{scopeName}}</text>
+    <view class="deep-toggle" bindtap="toggleDeep">
+      <view class="deep-dot {{deepMode ? 'on' : ''}}"></view>
+      <text class="deep-text">深度推导</text>
+    </view>
+  </view>
+
+  <!-- 消息列表 -->
+  <scroll-view class="msg-list" scroll-y scroll-into-view="{{scrollInto}}" scroll-with-animation>
+    <view wx:for="{{messages}}" wx:key="key" wx:for-index="mIdx" id="msg-{{mIdx}}" class="msg-row {{item.role === 'user' ? 'msg-user' : 'msg-ai'}}">
+      <!-- 透明思考胶囊（AI 气泡顶部）：Telegram 经典三点波浪 -->
+      <view class="thinking-pill" wx:if="{{item.role === 'ai' && item.stageText && !item.done}}">
+        <view class="typing-dots">
+          <view class="typing-dot"></view>
+          <view class="typing-dot"></view>
+          <view class="typing-dot"></view>
+        </view>
+        <text class="thinking-text">{{item.stageText}}</text>
+      </view>
+
+      <view class="bubble {{item.role === 'user' ? 'bubble-user' : 'bubble-ai'}}">
+        <rich-text wx:if="{{item.role === 'ai'}}" nodes="{{item.html}}"></rich-text>
+        <text wx:else>{{item.content}}</text>
+        <!-- [P2] 流式输出末尾呼吸光标 -->
+        <text class="stream-caret" wx:if="{{item.role === 'ai' && !item.done && item.content}}"></text>
+
+        <!-- 双源引用溯源卡 -->
+        <view class="citations" wx:if="{{item.role === 'ai' && item.citations.length > 0}}">
+          <view class="citation-pill {{c.sourceType === 'official' ? 'cite-official' : 'cite-note'}}"
+                wx:for="{{item.citations}}" wx:for-item="c" wx:for-index="cIdx" wx:key="cIdx"
+                bindtap="viewCitation" data-msg="{{mIdx}}" data-cite="{{cIdx}}">
+            {{c.sourceType === 'official' ? '📘 官方考点' : '📝 个人笔记'}} · {{c.title}}
+          </view>
+        </view>
+
+        <!-- 库外硬拒答引导卡 -->
+        <view class="refusal-card" wx:if="{{item.role === 'ai' && item.refused}}">
+          <text class="refusal-title">📖 暂未在课程资料中找到依据</text>
+          <text class="refusal-desc">为避免编造，我没有直接回答。你可以：</text>
+          <view class="refusal-actions">
+            <view class="refusal-btn" bindtap="expandScope">切换全部课程查一查</view>
+            <view class="refusal-btn" bindtap="goQuickNote">去速记补充相关笔记</view>
+          </view>
+        </view>
+
+        <!-- 回答后闭环操作 -->
+        <view class="bubble-actions" wx:if="{{item.role === 'ai' && item.done && !item.refused}}">
+          <text class="bubble-action" bindtap="copyAnswer" data-msg="{{mIdx}}">复制</text>
+          <text class="bubble-action" bindtap="saveToNote" data-msg="{{mIdx}}">存入笔记</text>
+          <text class="bubble-meta" wx:if="{{item.citations.length}}">已参考 {{item.citations.length}} 处课程资料</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="empty-hint" wx:if="{{messages.length === 0}}">
+      <text>{{placeholder}}</text>
+    </view>
+    <view class="list-bottom" id="msg-bottom"></view>
+  </scroll-view>
+
+  <!-- 快捷追问胶囊 -->
+  <view class="followups" wx:if="{{showFollowups}}">
+    <view class="followup-pill" wx:for="{{followups}}" wx:key="*this" bindtap="onFollowup" data-q="{{item}}">{{item}}</view>
+  </view>
+
+  <!-- 输入区 -->
+  <view class="input-bar">
+    <input class="chat-input" value="{{inputValue}}" bindinput="onInput" bindconfirm="send"
+           placeholder="{{placeholder}}" confirm-type="send" disabled="{{isStreaming}}" />
+    <view wx:if="{{!isStreaming}}" class="send-btn" bindtap="send">发送</view>
+    <view wx:else class="stop-btn" bindtap="stop">■ 停止</view>
+  </view>
+</view>

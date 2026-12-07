@@ -1,0 +1,11 @@
+{
+  "name": "aiGateway",
+  "version": "1.0.0",
+  "description": "统一安全网关：密钥托管、快慢模型分流、主备容灾",
+  "main": "index.js",
+  "dependencies": {
+    "@cloudbase/node-sdk": "^3.18.8",
+    "ws": "^8.17.0",
+    "wx-server-sdk": "^3.0.4"
+  }
+}

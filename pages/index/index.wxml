@@ -1,0 +1,95 @@
+<view class="container">
+  <!-- 顶部栏：问候 + 搜索胶囊 -->
+  <view class="top-bar">
+    <view class="greeting-block">
+      <text class="greeting">{{isLoggedIn ? '同学你好' : '欢迎使用智课笔记'}}</text>
+      <text class="greeting-sub" wx:if="{{!isLoggedIn}}">登录后同步你的课程与笔记</text>
+    </view>
+    <view class="login-btn" wx:if="{{!isLoggedIn}}" bindtap="doLogin">一键登录</view>
+  </view>
+
+  <view class="search-bar" bindtap="goToSearch">
+    <view class="search-input-placeholder">
+      <text class="search-icon">🔍</text>
+      <text class="search-text">搜索笔记、课程内容...</text>
+    </view>
+  </view>
+
+  <!-- 今日复习建议卡（数据由 dashboardSummary 提供，未登录/无数据时显示引导态） -->
+  <view class="digest-card {{digest.hasTasks ? '' : 'digest-done'}}">
+    <view class="digest-main" wx:if="{{digest.loaded}}">
+      <block wx:if="{{digest.hasTasks}}">
+        <view class="digest-info">
+          <text class="digest-title">今日复习建议</text>
+          <text class="digest-desc">今日有 {{digest.flashcardDue}} 张闪卡、{{digest.mistakeDue}} 道错题到期</text>
+        </view>
+        <view class="digest-btn" bindtap="startDailyReview">立即开始</view>
+      </block>
+      <block wx:else>
+        <view class="digest-info">
+          <text class="digest-title">今日复习已完成 🎉</text>
+          <text class="digest-desc">保持节奏，去速记点新课吧</text>
+        </view>
+        <view class="digest-btn digest-btn-ghost" bindtap="goRecord">去速记</view>
+      </block>
+    </view>
+    <view class="digest-main" wx:else>
+      <view class="digest-info">
+        <text class="digest-title">今日复习建议</text>
+        <text class="digest-desc">正在同步你的复习计划...</text>
+      </view>
+    </view>
+    <!-- 未登录态：登录引导直接落在卡内 -->
+    <view class="digest-login" wx:if="{{!isLoggedIn}}" bindtap="doLogin">
+      <text class="digest-login-text">登录微信账号，开启每日复习计划</text>
+      <text class="digest-login-btn">去登录</text>
+    </view>
+  </view>
+
+  <!-- 我的课程：2 列网格 -->
+  <view class="section">
+    <view class="section-header">
+      <text class="section-title">我的课程</text>
+      <text class="section-more" bindtap="viewAllCourses">管理 ></text>
+    </view>
+
+    <view class="course-grid">
+      <view class="course-card" wx:for="{{courseList}}" wx:key="id" bindtap="goToCourse" data-id="{{item._id || item.id}}">
+        <view class="course-color-bar" style="background: {{item.color || '#3390EC'}}"></view>
+        <text class="course-name">{{item.name}}</text>
+        <text class="course-meta">{{item.noteCount}} 篇笔记 · {{item.mistakeCount || 0}} 错题</text>
+      </view>
+      <view class="course-card course-card-new" bindtap="createCourse">
+        <text class="course-new-icon">+</text>
+        <text class="course-new-text">新建课程</text>
+      </view>
+    </view>
+
+    <view class="empty-state" wx:if="{{courseList.length === 0}}">
+      <text class="empty-text">还没有课程，先创建一个吧</text>
+    </view>
+  </view>
+
+  <!-- 最近笔记：最多 3 条 -->
+  <view class="section">
+    <view class="section-header">
+      <text class="section-title">最近笔记</text>
+      <text class="section-more" bindtap="viewAllNotes">全部 ></text>
+    </view>
+
+    <view class="note-list">
+      <view class="note-item" wx:for="{{recentNotes}}" wx:key="id" bindtap="goToNote" data-id="{{item._id || item.id}}">
+        <view class="note-header">
+          <text class="note-course">{{item.courseName}}</text>
+          <text class="note-time">{{item.createTime}}</text>
+        </view>
+        <text class="note-title">{{item.title}}</text>
+        <text class="note-summary" wx:if="{{item.summary}}">{{item.summary}}</text>
+      </view>
+
+      <view class="empty-state" wx:if="{{recentNotes.length === 0}}">
+        <text class="empty-text">还没有笔记，去「速记」开始第一课</text>
+      </view>
+    </view>
+  </view>
+</view>

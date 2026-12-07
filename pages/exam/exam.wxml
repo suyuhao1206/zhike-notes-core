@@ -1,0 +1,132 @@
+<!--pages/exam/exam.wxml-->
+<view class="page">
+  <!-- 顶部课程名 -->
+  <view class="page-header">
+    <text class="course-name">{{courseName}}</text>
+    <text class="page-title">AI 模拟测验</text>
+  </view>
+
+  <!-- 配置段 -->
+  <view class="card" wx:if="{{stage === 'config'}}">
+    <view class="section-title">选择题型</view>
+    <view class="option-row">
+      <view
+        wx:for="{{typeOptions}}"
+        wx:key="name"
+        class="chip {{item.selected ? 'chip-active' : ''}}"
+        bindtap="toggleType"
+        data-type="{{item.name}}"
+      >{{item.name}}</view>
+    </view>
+
+    <view class="section-title">题量</view>
+    <view class="option-row">
+      <view
+        wx:for="{{countOptions}}"
+        wx:key="*this"
+        class="chip {{questionCount === item ? 'chip-active' : ''}}"
+        bindtap="setCount"
+        data-count="{{item}}"
+      >{{item}} 题</view>
+    </view>
+
+    <view class="section-title">难度</view>
+    <view class="option-row">
+      <view
+        wx:for="{{difficultyOptions}}"
+        wx:key="value"
+        class="chip {{difficulty === item.value ? 'chip-active' : ''}}"
+        bindtap="setDifficulty"
+        data-difficulty="{{item.value}}"
+      >{{item.name}}</view>
+    </view>
+
+    <button class="primary-btn" bindtap="generateExam" disabled="{{isGenerating}}">开始生成试卷</button>
+  </view>
+
+  <!-- 等待段：4 步进度提示 -->
+  <view class="card" wx:if="{{stage === 'waiting'}}">
+    <view class="section-title">正在为你定制试卷</view>
+    <view class="step-list">
+      <view
+        wx:for="{{waitSteps}}"
+        wx:key="*this"
+        class="step-item {{waitStep > index ? 'step-done' : ''}} {{waitStep === index ? 'step-active' : ''}}"
+      >
+        <text class="step-dot">{{waitStep > index ? '✓' : index + 1}}</text>
+        <text class="step-text">{{item}}</text>
+      </view>
+    </view>
+    <view class="waiting-tip">请稍候，AI 正在结合高频考点、历史错题与解题锦囊组卷…</view>
+  </view>
+
+  <!-- 答题段 -->
+  <block wx:if="{{stage === 'exam'}}">
+    <view class="progress-bar">
+      <text>{{currentIndex + 1}} / {{total}}</text>
+      <text class="q-type">{{currentQuestion.type}}</text>
+    </view>
+
+    <view class="card">
+      <view class="question-content">{{currentQuestion.content}}</view>
+
+      <!-- 选择题 -->
+      <view wx:if="{{currentQuestion.type === '选择题'}}" class="options">
+        <view
+          wx:for="{{currentQuestion.optionsDisplay}}"
+          wx:key="label"
+          class="option-item {{answers[currentIndex] === item.raw ? 'option-active' : ''}}"
+          bindtap="selectAnswer"
+          data-answer="{{item.raw}}"
+        >
+          <text class="option-label">{{item.label}}</text>
+          <text class="option-text">{{item.text}}</text>
+        </view>
+      </view>
+
+      <!-- 填空 / 简答 -->
+      <textarea
+        wx:else
+        class="answer-input"
+        value="{{answers[currentIndex] || ''}}"
+        placeholder="请输入你的答案"
+        bindinput="inputAnswer"
+      ></textarea>
+    </view>
+
+    <view class="nav-row">
+      <button class="ghost-btn" wx:if="{{currentIndex > 0}}" bindtap="prevQuestion">上一题</button>
+      <view wx:else class="btn-placeholder"></view>
+      <button class="primary-btn nav-btn" bindtap="nextQuestion">
+        {{currentIndex === total - 1 ? '交卷' : '下一题'}}
+      </button>
+    </view>
+  </block>
+
+  <!-- 结果段 -->
+  <block wx:if="{{stage === 'result'}}">
+    <view class="card score-card">
+      <view class="score-num">{{score}} 分</view>
+      <view class="score-detail">
+        答对 {{correctCount}} 题 · 答错 {{wrongCount}} 题
+        <block wx:if="{{mistakesSaved > 0}}"> · 错题已收录 {{mistakesSaved}} 题</block>
+      </view>
+    </view>
+
+    <view class="card result-item" wx:for="{{resultQuestions}}" wx:key="index">
+      <view class="result-head">
+        <text class="result-badge {{item.isCorrect ? 'badge-correct' : (item.isCorrect === null ? 'badge-correct' : 'badge-wrong')}}">{{item.isCorrect === null ? '自评' : (item.isCorrect ? '答对' : '答错')}}</text>
+        <text class="q-type">{{item.type}}</text>
+      </view>
+      <view class="question-content">{{item.content}}</view>
+      <view class="result-line your">你的答案：{{item.userAnswer}}</view>
+      <view class="result-line correct">正确答案：{{item.answer}}</view>
+      <view class="result-line explain" wx:if="{{item.explanation}}">解析：{{item.explanation}}</view>
+    </view>
+
+    <view class="nav-row">
+      <button class="ghost-btn" bindtap="retryExam">再练一次</button>
+      <button class="primary-btn nav-btn" bindtap="goBack">返回</button>
+    </view>
+  </block>
+</view>

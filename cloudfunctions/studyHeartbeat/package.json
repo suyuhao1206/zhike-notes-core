@@ -1,0 +1,12 @@
+{
+  "name": "studyHeartbeat",
+  "version": "1.0.0",
+  "description": "学习心跳：定时巡检到期复习项，生成每日微复习包",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "~2.6.3"
+  },
+  "permissions": {
+    "openapi": []
+  }
+}

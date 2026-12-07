@@ -1,0 +1,55 @@
+<view class="container">
+  <!-- 复习大厅 -->
+  <view class="header">
+    <text class="title">复习大厅</text>
+    <text class="subtitle">选择一种方式开始今天的复习</text>
+  </view>
+
+  <!-- 课程筛选胶囊 -->
+  <scroll-view class="course-bar" scroll-x enable-flex>
+    <view class="course-pill {{selectedCourseId === '' ? 'active' : ''}}" bindtap="selectCourse" data-id="">全部课程</view>
+    <view
+      wx:for="{{courses}}"
+      wx:key="id"
+      class="course-pill {{selectedCourseId === (item.id || item._id) ? 'active' : ''}}"
+      bindtap="selectCourse"
+      data-id="{{item.id || item._id}}"
+    >{{item.name}}</view>
+  </scroll-view>
+
+  <!-- 3 列统计概览 -->
+  <view class="stats-card">
+    <view class="stat-item">
+      <text class="stat-num">{{stats.dueCards}}</text>
+      <text class="stat-label">待复习闪卡</text>
+    </view>
+    <view class="stat-item">
+      <text class="stat-num warn">{{stats.dueMistakes}}</text>
+      <text class="stat-label">待攻克错题</text>
+    </view>
+    <view class="stat-item">
+      <text class="stat-num skill">{{stats.skillCount}}</text>
+      <text class="stat-label">已提炼锦囊</text>
+    </view>
+  </view>
+
+  <!-- 2×2 模式入口 -->
+  <view class="entry-grid">
+    <view
+      wx:for="{{entries}}"
+      wx:key="id"
+      class="entry-card"
+      bindtap="tapEntry"
+      data-id="{{item.id}}"
+      hover-class="entry-card-hover"
+    >
+      <text class="entry-icon">{{item.icon}}</text>
+      <text class="entry-name">{{item.name}}</text>
+      <text class="entry-desc">{{item.desc}}</text>
+    </view>
+  </view>
+
+  <view class="empty-courses" wx:if="{{courses.length === 0}}">
+    <text class="empty-text">暂无课程，先去创建课程并添加笔记吧</text>
+  </view>
+</view>

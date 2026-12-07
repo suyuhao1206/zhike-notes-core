@@ -1,0 +1,151 @@
+<view class="container">
+  <!-- 双 Tab -->
+  <view class="tab-bar">
+    <view class="tab-item {{activeTab === 'mistakes' ? 'active' : ''}}" bindtap="onTabChange" data-tab="mistakes">错题列表</view>
+    <view class="tab-item {{activeTab === 'skills' ? 'active' : ''}}" bindtap="onTabChange" data-tab="skills">我的解题锦囊</view>
+  </view>
+
+  <!-- ===== 错题列表 Tab ===== -->
+  <block wx:if="{{activeTab === 'mistakes'}}">
+    <!-- 统计卡片 -->
+    <view class="stats-card">
+      <view class="stat-item">
+        <text class="stat-num">{{stats.total}}</text>
+        <text class="stat-label">总错题</text>
+      </view>
+      <view class="stat-item">
+        <text class="stat-num stat-pending">{{stats.pending}}</text>
+        <text class="stat-label">待复习</text>
+      </view>
+      <view class="stat-item">
+        <text class="stat-num stat-fixed">{{stats.fixed}}</text>
+        <text class="stat-label">已掌握</text>
+      </view>
+    </view>
+
+    <!-- 筛选栏 -->
+    <view class="filter-bar">
+      <picker bindchange="onFilterChange" value="{{filterCourseIndex}}" range="{{courseOptions}}" range-key="name">
+        <view class="filter-item">
+          <text class="filter-label">课程：</text>
+          <text class="filter-value">{{filterCourseName}}</text>
+          <text class="filter-arrow">▼</text>
+        </view>
+      </picker>
+      <button class="review-btn" bindtap="startReview" disabled="{{stats.pending === 0}}">开始复习</button>
+    </view>
+
+    <!-- 错题列表 -->
+    <view class="mistake-list">
+      <block wx:if="{{mistakes.length > 0}}">
+        <view wx:for="{{mistakes}}" wx:key="id" class="mistake-card {{item.fixed ? 'fixed' : ''}}" bindtap="viewMistake" data-id="{{item._id || item.id}}">
+          <view class="mistake-header">
+            <view class="course-tag">{{item.courseName || '未分类'}}</view>
+            <view class="mistake-status">
+              <text class="status-badge {{item.fixed ? 'status-fixed' : 'status-pending'}}">
+                {{item.fixed ? '已掌握' : '待复习'}}
+              </text>
+            </view>
+          </view>
+
+          <view class="mistake-content">
+            <view class="question">
+              <text class="label">题目：</text>
+              <text class="text">{{item.question}}</text>
+            </view>
+            <view class="wrong-answer">
+              <text class="label">错选：</text>
+              <text class="text">{{item.wrongAnswer}}</text>
+            </view>
+            <view class="correct-answer">
+              <text class="label">正确答案：</text>
+              <text class="text">{{item.correctAnswer}}</text>
+            </view>
+            <view class="ai-analysis" wx:if="{{item.errorReason || item.fixStrategy}}">
+              <text class="label">AI诊断：</text>
+              <text class="text">{{item.errorReason}}</text>
+              <text class="text strategy" wx:if="{{item.fixStrategy}}">{{item.fixStrategy}}</text>
+            </view>
+            <view class="similar-list" wx:if="{{item.similarQuestions && item.similarQuestions.length > 0}}">
+              <text class="label">同类题：</text>
+              <text class="text">{{item.similarQuestions[0].question}}</text>
+            </view>
+          </view>
+
+          <view class="mistake-footer">
+            <text class="time">{{item.dueText || item.createTime}}</text>
+            <view class="actions">
+              <block wx:if="{{!item.fixed}}">
+                <button class="action-btn fix-btn" catchtap="markAsFixed" data-id="{{item._id || item.id}}">标记掌握</button>
+              </block>
+              <button class="action-btn retry-btn" catchtap="retryMistake" data-id="{{item._id || item.id}}">重新练习</button>
+              <button class="action-btn delete-btn" catchtap="deleteMistake" data-id="{{item._id || item.id}}">删除</button>
+            </view>
+          </view>
+        </view>
+      </block>
+
+      <!-- 空状态（不依赖本地图片资源） -->
+      <view wx:else class="empty-state">
+        <text class="empty-emoji">✅</text>
+        <text class="empty-text">暂无错题记录</text>
+        <text class="empty-hint">在做复习卷时，答错的题目会自动收录到这里</text>
+      </view>
+    </view>
+  </block>
+
+  <!-- ===== 我的解题锦囊 Tab ===== -->
+  <block wx:if="{{activeTab === 'skills'}}">
+    <view class="skills-tip">
+      <text class="skills-tip-text">攻克错题后，AI 会自动把同类题型提炼成「解题锦囊」，考前扫一遍效果最佳</text>
+    </view>
+
+    <view class="skill-list" wx:if="{{skills.length > 0}}">
+      <view wx:for="{{skills}}" wx:key="id" class="skill-card">
+        <view class="skill-header">
+          <view class="course-tag">{{item.courseName}}</view>
+          <text class="skill-title">{{item.title}}</text>
+        </view>
+
+        <view class="skill-row" wx:if="{{item.pattern}}">
+          <text class="label">题型特征</text>
+          <text class="text">{{item.pattern}}</text>
+        </view>
+        <view class="skill-row" wx:if="{{item.keyMove}}">
+          <text class="label">破题口</text>
+          <text class="text skill-key">{{item.keyMove}}</text>
+        </view>
+        <view class="skill-row" wx:if="{{item.pitfall}}">
+          <text class="label">避坑点</text>
+          <text class="text skill-pitfall">{{item.pitfall}}</text>
+        </view>
+
+        <view class="skill-steps" wx:if="{{item.steps.length > 0}}">
+          <text class="label">三步解法</text>
+          <view class="step-item" wx:for="{{item.steps}}" wx:for-item="step" wx:for-index="idx" wx:key="idx">
+            <text class="step-no">{{idx + 1}}</text>
+            <text class="step-text">{{step}}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 锦囊空态 -->
+    <view wx:elif="{{!skillsLoading}}" class="empty-state">
+      <text class="empty-emoji">🧰</text>
+      <text class="empty-text">还没有解题锦囊</text>
+      <text class="empty-hint">去错题列表把错题「标记掌握」，AI 会自动为你提炼第一条锦囊</text>
+    </view>
+
+    <view wx:if="{{skillsLoading}}" class="loading">
+      <view class="loading-spinner"></view>
+      <text>加载中...</text>
+    </view>
+  </block>
+
+  <!-- 加载中（错题 Tab） -->
+  <view wx:if="{{activeTab === 'mistakes' && isLoading}}" class="loading">
+    <view class="loading-spinner"></view>
+    <text>加载中...</text>
+  </view>
+</view>
