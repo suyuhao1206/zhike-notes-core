@@ -3,13 +3,15 @@ const DB = require('../../utils/db.js');
 
 /**
  * [H3 修复]: 全量游标读取单集合（20 条/批），供清除前扫描与核验余量使用
+ * [T07 修复]: 按 userId 过滤，仅扫描当前用户自己的文档
  */
-async function readAllDocs(col) {
+async function readAllDocs(col, userId) {
   const db = wx.cloud.database();
   const docs = [];
   let skip = 0;
   for (;;) {
-    const res = await db.collection(col).skip(skip).limit(20).get();
+    const query = db.collection(col).where(userId ? { userId } : {});
+    const res = await query.skip(skip).limit(20).get();
     const batch = res.data || [];
     docs.push(...batch);
     if (batch.length < 20) break;
@@ -59,7 +61,8 @@ Page({
         stats: stats,
         storagePercent: storagePercent,
         localSize: (stats.local.currentSize / 1024).toFixed(2),
-        limitSize: (stats.local.limitSize / 1024 / 1024).toFixed(0),
+        // [T07 修复]: KB 单位的 limitSize 只需除以 1024 换算 MB
+        limitSize: (stats.local.limitSize / 1024).toFixed(0),
         syncHistory: syncHistory
       });
 
@@ -175,7 +178,7 @@ Page({
       count: 1,
       type: 'file',
       extension: ['json'],
-      success: (res) => {
+      success: async (res) => {
         const filePath = res.tempFiles[0].path;
 
         wx.showLoading({ title: '导入中...', mask: true });
@@ -196,11 +199,14 @@ Page({
             }
           }
 
-          this.restoreFromData(data);
+          // [T07 修复]: await 恢复完成后再提示，单条失败收集计数如实报告
+          const failed = await this.restoreFromData(data);
+          wx.hideLoading();
 
           wx.showModal({
-            title: '导入成功',
-            content: `已通过同步通道恢复：\n- 课程：${(data.courses || []).length}个\n- 笔记：${(data.notes || []).length}篇\n- 错题：${(data.mistakes || []).length}道`,
+            title: failed > 0 ? '部分导入失败' : '导入成功',
+            content: `已通过同步通道恢复：\n- 课程：${(data.courses || []).length}个\n- 笔记：${(data.notes || []).length}篇\n- 错题：${(data.mistakes || []).length}道` +
+              (failed > 0 ? `\n- 失败：${failed} 条` : ''),
             showCancel: false,
             success: () => {
               this.loadData();
@@ -208,7 +214,6 @@ Page({
           });
 
         } catch (error) {
-          wx.hideLoading();
           console.error('解析文件失败:', error);
           wx.showToast({ title: '文件格式错误', icon: 'none' });
         } finally {
@@ -219,17 +224,22 @@ Page({
   },
 
   // [H3 修复]: 幂等恢复入口 —— 校验通过后逐条经 DB.save 提交（云端优先/离线入日志）
-  restoreFromData(data) {
+  // [T07 修复]: 改为 async 逐条 await，保留有效 _id 由 DB.save 内部剥离后 doc(_id).set() 幂等覆盖
+  async restoreFromData(data) {
+    let failed = 0;
     for (const col of ['courses', 'notes', 'mistakes', 'flashcards']) {
       const list = data[col];
       if (!Array.isArray(list)) continue;
-      list.forEach(doc => {
-        const { _id, ...rest } = doc;
-        DB.save(col, rest).catch(error => {
+      for (const doc of list) {
+        try {
+          await DB.save(col, { ...doc });
+        } catch (error) {
+          failed++;
           console.warn('[restore] item_failed', col, error.message);
-        });
-      });
+        }
+      }
     }
+    return failed;
   },
 
   clearLocalData() {
@@ -267,12 +277,19 @@ Page({
             let cleared = 0;
             for (const col of ['courses', 'notes', 'mistakes', 'flashcards']) {
               // [H3 修复防御]: 分批删除并核验余量为 0 才继续，杜绝"只删第一页"的误报成功
+              // [T07 修复]: 增加单集合最大批次数保护，删除后数量未减少即跳出防死循环
+              const MAX_ROUNDS = 100;
+              let rounds = 0;
               for (;;) {
-                const docs = await readAllDocs(col);
+                const docs = await readAllDocs(col, userId);
                 if (docs.length === 0) break;
                 for (const doc of docs) {
                   await db.collection(col).doc(doc._id).remove();
                   cleared++;
+                }
+                rounds++;
+                if (rounds >= MAX_ROUNDS) {
+                  throw new Error(`CLOUD_CLEAR_INCOMPLETE: ${col}`);
                 }
               }
             }
@@ -280,7 +297,7 @@ Page({
             // 终验：全部集合余量必须为 0
             let residual = 0;
             for (const col of ['courses', 'notes', 'mistakes', 'flashcards']) {
-              const docs = await readAllDocs(col);
+              const docs = await readAllDocs(col, userId);
               residual += docs.length;
             }
             if (residual > 0) {

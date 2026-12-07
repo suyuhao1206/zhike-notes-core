@@ -184,9 +184,37 @@ Page({
           this._draftNoteId = 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
           noteId = this._draftNoteId;
         }
+        // [T03 修复]: 编辑已有笔记初始即为已建档；新建页首次保存成功后置为 true
+        if (this._isCreated === undefined) {
+          this._isCreated = !!existingNote;
+        }
         this._noteWriter = createNoteWriter(noteId, (existingNote && existingNote.version) || 0, async (payload) => {
           const { noteId: stableId, ...snapshot } = payload;
-          const noteData = {
+          // [T03 修复]: 未建档前走 upsert 幂等新建；建档后仅局部提交正文/标题/课程字段，
+          // 绝不覆盖后台生成的 mindMap/mermaidMindMap/flashcards/flashcardCount 等派生字段
+          if (!this._isCreated) {
+            const noteData = {
+              _id: stableId,
+              courseId: snapshot.courseId,
+              courseName: snapshot.courseName,
+              title: snapshot.title,
+              content: snapshot.content,
+              updateTime: new Date().toISOString()
+            };
+            if (existingNote) {
+              noteData.id = existingNote.id;
+              noteData.createTime = existingNote.createTime;
+              noteData.summary = existingNote.summary;
+              noteData.tags = existingNote.tags;
+            } else {
+              noteData.id = stableId;
+              noteData.createTime = new Date().toISOString();
+            }
+            const saved = await api.saveNote(noteData, { upsert: true });
+            if (saved) this._isCreated = true;
+            return saved;
+          }
+          const partialData = {
             _id: stableId,
             courseId: snapshot.courseId,
             courseName: snapshot.courseName,
@@ -194,17 +222,7 @@ Page({
             content: snapshot.content,
             updateTime: new Date().toISOString()
           };
-          if (existingNote) {
-            noteData.id = existingNote.id;
-            noteData.createTime = existingNote.createTime;
-            noteData.summary = existingNote.summary;
-            noteData.tags = existingNote.tags;
-            noteData.mindMap = existingNote.mindMap;
-          } else {
-            noteData.id = stableId;
-            noteData.createTime = new Date().toISOString();
-          }
-          return await api.saveNote(noteData);
+          return await api.saveNote(partialData, { partial: true });
         });
       }
 

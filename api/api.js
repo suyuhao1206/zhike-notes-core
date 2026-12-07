@@ -2183,8 +2183,10 @@ async function deleteCourse(courseId) {
 /**
  * 保存笔记
  * @param {object} note 笔记信息
+ * @param {object} [options] 写入模式：{ partial: true } 局部更新派生字段；
+ *                           { upsert: true } 带稳定 _id 的幂等新建；缺省保持旧语义
  */
-async function saveNote(note) {
+async function saveNote(note, options = {}) {
   const data = { ...note };
   delete data._openid;
   delete data._createTime;
@@ -2193,14 +2195,26 @@ async function saveNote(note) {
   if (note.id && !note._id) {
     data.id = note.id;
   }
-  const saved = note._id
-    ? await DB.update('notes', note._id, data)
-    : await DB.add('notes', data);
+
+  const hasContentField = Object.prototype.hasOwnProperty.call(data, 'content');
+  let saved;
+  if (options.partial === true || (note._id && !options.upsert && !hasContentField)) {
+    // [T03 修复]: 局部更新派生字段（未携带 content 字段），不覆盖整文档
+    saved = await DB.update('notes', note._id, data);
+  } else if (options.upsert === true) {
+    // [T03 修复]: 客户端预分配 _id 的幂等新建，首次建档与失败重试均为覆盖写入
+    saved = await DB.save('notes', data);
+  } else {
+    saved = note._id
+      ? await DB.update('notes', note._id, data)
+      : await DB.add('notes', data);
+  }
 
   // P0/P1 闭环钩子：笔记保存后异步触发 kb_chunks 切块向量入库（双源之"个人动态笔记"）
   // 以及 course_memory 后台异步提炼（写时整理，超时降级不阻塞回复）
   const savedId = (saved && saved._id) || note._id || data.id || '';
-  if (data.content) {
+  const contentText = hasContentField ? String(data.content || '').trim() : '';
+  if (hasContentField && contentText) {
     // [H8 修复]: 切块携带 bodyVersion 代际标记，仅最新版本对外可检索
     triggerKnowledgeIngestion({
       id: String(savedId),
@@ -2210,12 +2224,12 @@ async function saveNote(note) {
       courseId: data.courseId || '',
       bodyVersion: saved && Number.isInteger(saved.version) ? saved.version : 0
     }).catch(() => {});
-  } else if (savedId && (saved && saved._id || note._id)) {
-    // [H8 修复防御]: 清空正文发布空版本 —— 立即失效旧切块，杜绝旧正文残留可检索
+  } else if (hasContentField && !contentText && savedId && ((saved && saved._id) || note._id)) {
+    // [T03 修复]: 仅当调用方显式传入空正文时清理旧切块；局部更新派生字段（未传 content）绝不删切块
     getKnowledgeHub().removeByNoteId(String(savedId)).catch(() => {});
   }
 
-  if (data.courseId) {
+  if (hasContentField && contentText && data.courseId) {
     getMemoryService().distillCourseMemory(
       String(data.courseId), data.courseName || '', data.content
     ).catch(() => {});
@@ -2541,17 +2555,17 @@ async function getCourseMemory(courseId) {
   if (!courseId) return null;
   let timer;
   try {
-    const query = DB.list('course_memory', { where: { courseId }, limit: 1 });
+    // [T04 修复]: 复用 memoryService 读取（小程序端按 _openid 权限隔离，兼容历史无 userId 文档），
+    // 保留 800ms Promise.race 超时兜底与 clearTimeout
+    const query = getMemoryService().getCourseMemory(courseId);
     const timeout = new Promise(resolve => {
       timer = setTimeout(() => {
-        // [M2 修复防御]: Promise.race + clearTimeout —— 快查询不再硬等 800ms，
-        // 挂起的慢查询 800ms 到达即降级为空（记忆区隐藏），不阻塞主内容
         console.warn('[course_memory] timeout');
-        resolve([]);
+        resolve(null);
       }, 800);
     });
-    const rows = await Promise.race([query, timeout]);
-    return (rows && rows[0]) || null;
+    const memory = await Promise.race([query, timeout]);
+    return memory || null;
   } catch (error) {
     console.warn('[api] course_memory 读取失败:', error.message);
     return null;
@@ -2563,9 +2577,9 @@ async function getCourseMemory(courseId) {
 /** 错题自进化解题锦囊（user_skills），可按课程过滤 */
 async function getUserSkills(courseName) {
   try {
-    const skills = await DB.list('user_skills', { limit: 50 });
-    if (!courseName) return skills || [];
-    return (skills || []).filter(s => !s.courseName || String(s.courseName) === String(courseName));
+    // [T04 修复]: 复用 memoryService.listSkills（按 _openid 权限隔离，兼容历史无 userId 文档）
+    const skills = await getMemoryService().listSkills(courseName);
+    return skills || [];
   } catch (error) {
     console.warn('[api] user_skills 读取失败:', error.message);
     return [];
@@ -2575,8 +2589,8 @@ async function getUserSkills(courseName) {
 /** 学习者画像（user_profile：偏好/高频错因标签） */
 async function getUserProfile() {
   try {
-    const profiles = await DB.list('user_profile', { limit: 1 });
-    return (profiles && profiles[0]) || null;
+    // [T04 修复]: 复用 memoryService.getProfile（按 _openid 权限隔离，兼容历史无 userId 文档）
+    return await getMemoryService().getProfile();
   } catch (error) {
     console.warn('[api] user_profile 读取失败:', error.message);
     return null;
@@ -2587,8 +2601,9 @@ async function getUserProfile() {
 async function completeDailyDigest(digestId) {
   if (!digestId) return;
   try {
+    // [T04 修复]: 同时写入 read 与 completed，与 dashboardSummary 的 digest.read 对齐并兼容旧消费方
     await wx.cloud.database().collection('daily_digest').doc(digestId).update({
-      data: { completed: true, completedAt: new Date().toISOString() }
+      data: { read: true, completed: true, completedAt: new Date().toISOString() }
     });
   } catch (error) {
     console.warn('[api] daily_digest 完成标记失败:', error.message);

@@ -158,9 +158,10 @@ class KnowledgeBase {
    * @param {Array} texts - 文本数组
    */
   async getEmbeddings(texts) {
-    const aiService = require('../services/aiService')
-    
-    return await aiService.getEmbeddings(texts, {
+    // [T08 修复]: 该模块导出 { AIService, getAIService }，直接调用模块方法会抛 TypeError
+    const { getAIService } = require('../services/aiService')
+
+    return await getAIService().getEmbeddings(texts, {
       model: this.config.embeddingModel
     })
   }

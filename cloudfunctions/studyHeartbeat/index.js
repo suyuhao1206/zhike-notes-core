@@ -151,12 +151,16 @@ exports.main = async (event) => {
 }
 
 // [前后端协同优化]: 历史会话与日志自动清理（3 天前流式会话 / 30 天前网关日志）
+// [T04 修复]: 使用 Date 对象并兼容 BSON Date 与历史 ISO 字符串两种 createdAt 类型
 async function cleanupExpired() {
   const result = { sessionsRemoved: 0, logsRemoved: 0 }
   try {
-    const sessionDeadline = new Date(Date.now() - 3 * 24 * 3600 * 1000).toISOString()
+    const sessionDeadline = new Date(Date.now() - 3 * 24 * 3600 * 1000)
     const sessions = await db.collection('ai_stream_sessions')
-      .where({ createdAt: _.lt(sessionDeadline) })
+      .where(_.or([
+        { createdAt: _.lt(sessionDeadline) },
+        { createdAt: _.lt(sessionDeadline.toISOString()) }
+      ]))
       .limit(100)
       .get()
     for (const doc of (sessions.data || [])) {
@@ -167,9 +171,12 @@ async function cleanupExpired() {
     console.warn('[heartbeat] 会话清理失败:', error.message)
   }
   try {
-    const logDeadline = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString()
+    const logDeadline = new Date(Date.now() - 30 * 24 * 3600 * 1000)
     const logs = await db.collection('gateway_logs')
-      .where({ createdAt: _.lt(logDeadline) })
+      .where(_.or([
+        { createdAt: _.lt(logDeadline) },
+        { createdAt: _.lt(logDeadline.toISOString()) }
+      ]))
       .limit(100)
       .get()
     for (const doc of (logs.data || [])) {

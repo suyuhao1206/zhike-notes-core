@@ -96,6 +96,15 @@ Page({
         title: '录音失败',
         icon: 'none'
       });
+      // [T06 修复]: 报错后清理计时器与实时转写连接，避免计时器持续跳动、WebSocket 泄漏
+      if (this._timer) {
+        clearInterval(this._timer);
+        this._timer = null;
+      }
+      if (this._rtasr) {
+        try { this._rtasr.close(); } catch (e) { /* 忽略关闭异常 */ }
+        this._rtasr = null;
+      }
       this._recState = 'idle';
       this.setData({ isRecording: false });
     });
@@ -485,7 +494,10 @@ Page({
   persistAudio(tempFilePath) {
     return new Promise((resolve) => {
       const fs = wx.getFileSystemManager();
-      const savedPath = `${wx.env.USER_DATA_PATH}/record_${Date.now()}.aac`;
+      // [T06 修复]: 从临时路径动态提取真实后缀（录音格式为 pcm，不再硬编码 .aac）
+      const extMatch = /\.([a-zA-Z0-9]+)(?:\?.*)?$/.exec(String(tempFilePath || ''));
+      const ext = extMatch ? extMatch[1].toLowerCase() : 'pcm';
+      const savedPath = `${wx.env.USER_DATA_PATH}/record_${Date.now()}.${ext}`;
       fs.saveFile({
         tempFilePath,
         filePath: savedPath,
@@ -609,6 +621,9 @@ Page({
           if (String(fresh.lastRecordId || '') === String(record.id)) {
             // [H4 修复防御]: 幂等 —— 该录音已追加过，直接跳过
             wx.hideLoading();
+            // [T06 修复]: 幂等跳过分支同样复位录音状态机，防止后续无法再次录音
+            this._recState = 'idle';
+            this._recordTarget = null;
             this.updateRecordStatus(record.id, 'completed');
             return;
           }
@@ -664,7 +679,7 @@ Page({
           mindMap: mindMapResult.mindMap,
           mermaidMindMap: mindMapResult.mermaid,
           updateTime: new Date().toISOString()
-        });
+        }, { partial: true });
         note.summary = mindMapResult.summary || note.summary || '';
         note.mindMap = mindMapResult.mindMap;
       } catch (mindMapError) {
@@ -738,6 +753,10 @@ Page({
       wx.hideLoading();
       console.error('云端转写失败:', error);
       this.updateRecordStatus(record.id, 'failed');
+
+      // [T06 修复]: 兜底转写失败后复位录音状态机，防止再次点击录音被永久拦截
+      this._recState = 'idle';
+      this._recordTarget = null;
 
       wx.showModal({
         title: '转写失败',

@@ -52,7 +52,8 @@ async function claimStreamSession(streamDocId, openId) {
   if (!streamDocId) return null
   try {
     const doc = await db.collection('ai_stream_sessions').doc(streamDocId).get()
-    const session = doc.data && doc.data[0]
+    // 兼容 wx-server-sdk 返回单文档对象（非数组）的情况
+    const session = Array.isArray(doc.data) ? doc.data[0] : doc.data
     if (!session || session._openid !== openId) {
       console.warn('[chat] session_owner_mismatch', streamDocId)
       return null
@@ -61,7 +62,7 @@ async function claimStreamSession(streamDocId, openId) {
     const claimed = await db.collection('ai_stream_sessions').where({
       _id: streamDocId,
       _openid: openId,
-      status: _.neq('done')
+      status: _.nin(['done', 'error', 'stopped'])
     }).update({
       data: { executionId, status: 'running', updatedAt: db.serverDate() }
     })
@@ -192,8 +193,7 @@ function cozeConfig() {
 // ---------- 通用 HTTP ----------
 function httpRequest(url, options = {}, timeoutMs = 10000) {
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('GATEWAY_TIMEOUT')), timeoutMs)
-    // 云函数 nodejs 环境使用 https 模块
+    let settled = false
     const https = require('https')
     const http = require('http')
     const lib = url.startsWith('https') ? https : http
@@ -207,11 +207,24 @@ function httpRequest(url, options = {}, timeoutMs = 10000) {
       let body = ''
       res.on('data', chunk => { body += chunk })
       res.on('end', () => {
+        if (settled) return
+        settled = true
         clearTimeout(timer)
         resolve({ statusCode: res.statusCode, body })
       })
     })
-    req.on('error', err => { clearTimeout(timer); reject(err) })
+    const timer = setTimeout(() => {
+      if (settled) return
+      settled = true
+      req.destroy(new Error('GATEWAY_TIMEOUT'))
+      reject(new Error('GATEWAY_TIMEOUT'))
+    }, timeoutMs)
+    req.on('error', err => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      reject(err)
+    })
     if (options.body) req.write(options.body)
     req.end()
   })

@@ -13,6 +13,18 @@
 
 const REFUSE_TIMEOUT = 800
 
+// [T04 修复]: 写入记忆文档时附带 userId，与端侧 DB.list({ userId }) 查询对齐
+const DB = require('../utils/db.js')
+
+async function safeUserId() {
+  try {
+    const uid = await DB.getUserId()
+    return DB.isValidOpenId(uid) ? uid : ''
+  } catch (e) {
+    return ''
+  }
+}
+
 function safeDb() {
   if (!wx.cloud) return null
   try {
@@ -73,7 +85,7 @@ class MemoryService {
         await db.collection('user_profile').doc(existing._id).update({ data: patch })
         return { _id: existing._id, ...existing, ...patch }
       }
-      const res = await db.collection('user_profile').add({ data: { ...patch, createdAt: new Date().toISOString() } })
+      const res = await db.collection('user_profile').add({ data: { ...patch, userId: await safeUserId(), createdAt: new Date().toISOString() } })
       return { _id: res._id, ...patch }
     } catch (e) {
       console.warn('[memory] 画像保存失败:', e.message)
@@ -161,6 +173,7 @@ class MemoryService {
     const record = {
       courseName: mistake.courseName || '',
       courseId: mistake.courseId || '',
+      userId: await safeUserId(),
       sourceMistakeId: mistake._id || mistake.id || '',
       question: mistake.question || '',
       ...skill,
@@ -258,7 +271,7 @@ ${String(recentNotesText || '').slice(0, 6000)}
         await db.collection('course_memory').doc(existing._id).update({ data: distilled })
       } else {
         await db.collection('course_memory').add({
-          data: { courseId: String(courseId || ''), courseName: courseName || '', ...distilled, updatedAt: new Date().toISOString() }
+          data: { courseId: String(courseId || ''), courseName: courseName || '', userId: await safeUserId(), ...distilled, updatedAt: new Date().toISOString() }
         })
       }
       return distilled

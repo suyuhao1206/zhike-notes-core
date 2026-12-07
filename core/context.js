@@ -3,8 +3,8 @@
  * 管理会话状态、用户输入、历史记录等
  */
 
-const { v4: uuidv4 } = require('uuid')
-
+// [T08 修复]: project.config.json nodeModules: false 且无 miniprogram_npm，
+// 移除非法 npm 依赖 uuid，改用无外部依赖的 RFC4122 风格随机 ID
 class UnifiedContext {
   /**
    * @param {Object} options - 上下文选项
@@ -34,10 +34,14 @@ class UnifiedContext {
   }
 
   /**
-   * 生成唯一ID
+   * 生成唯一ID（RFC4122 v4 风格，无外部依赖）
    */
   generateId() {
-    return uuidv4()
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+      const r = Math.random() * 16 | 0
+      const v = c === 'x' ? r : (r & 0x3 | 0x8)
+      return v.toString(16)
+    })
   }
 
   /**

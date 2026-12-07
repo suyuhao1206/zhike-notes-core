@@ -261,10 +261,16 @@ class KnowledgeHub {
       try {
         notes = await DB.list('notes', { limit: 500 })
       } catch (error) {
+        // [T05 修复]: 拉取失败时不写入空缓存，直接按可见降级放行，杜绝个人笔记切块被误杀
         console.warn('[knowledgeHub] 笔记版本拉取失败，按可见处理:', error.message)
+        return chunks
       }
       const versionMap = new Map()
-      notes.forEach(n => versionMap.set(String(n.id || n._id), n))
+      // [T05 修复]: 同时索引 _id 与 id 双键，兼容切块 noteId 取 saved._id 而笔记带时间戳 id 的情况
+      notes.forEach(n => {
+        if (n._id) versionMap.set(String(n._id), n)
+        if (n.id) versionMap.set(String(n.id), n)
+      })
       this._notesVersionCache = { map: versionMap, loadedAt: Date.now() }
     }
 
@@ -314,6 +320,8 @@ class KnowledgeHub {
 
   _invalidateCache() {
     this._cache = { chunks: null, loadedAt: 0 }
+    // [T05 修复]: 同步失效笔记版本缓存，新建/编辑笔记后立即可检索
+    this._notesVersionCache = null
   }
 
   _tokenize(text) {

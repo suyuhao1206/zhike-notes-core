@@ -13,6 +13,17 @@ class SmartStorage {
     return DB.readJournal().length;
   }
 
+  /**
+   * [T07 修复]: 幂等初始化入口 —— 全仓此前从未调用 init()，cloudEnabled 恒为 false；
+   * 云存储页各入口统一先 ensureInit()
+   */
+  ensureInit() {
+    if (!this._initPromise) {
+      this._initPromise = this.init();
+    }
+    return this._initPromise;
+  }
+
   async init() {
     try {
       wx.onNetworkStatusChange((res) => {
@@ -38,20 +49,6 @@ class SmartStorage {
         this.db = wx.cloud.database();
         this.cloudEnabled = true;
         console.log('✅ 云存储初始化成功');
-      }
-
-      if (this.pendingCount() > 0 && this.isOnline && this.cloudEnabled) {
-        wx.showModal({
-          title: '数据同步',
-          content: `有 ${this.pendingCount()} 条数据待同步，是否立即同步？`,
-          confirmText: '立即同步',
-          cancelText: '稍后',
-          success: (res) => {
-            if (res.confirm) {
-              this.syncPendingData();
-            }
-          }
-        });
       }
 
     } catch (error) {
@@ -188,6 +185,7 @@ class SmartStorage {
    * [H2 修复]: 委托 DB 单一同步执行器（幂等 opId + remove 墓碑 + 冲突暂停）
    */
   async syncPendingData() {
+    await this.ensureInit();
     if (this.syncInProgress) return;
     this.syncInProgress = true;
     try {
@@ -198,6 +196,7 @@ class SmartStorage {
   }
 
   async syncAllToCloud() {
+    await this.ensureInit();
     if (!this.cloudEnabled || !this.isOnline) {
       wx.showToast({ title: '网络不可用', icon: 'none' });
       return;
@@ -241,16 +240,19 @@ class SmartStorage {
   }
 
   async downloadFromCloud() {
+    await this.ensureInit();
     if (!this.cloudEnabled || !this.isOnline) {
       wx.showToast({ title: '网络不可用', icon: 'none' });
       return;
     }
 
-    wx.showModal({
-      title: '下载云端数据',
-      content: '这将覆盖本地数据，是否继续？',
-      success: async (res) => {
-        if (res.confirm) {
+    // [T07 修复]: 确认弹窗与全量分批下载包装为 Promise，等待完成后再 resolve
+    return new Promise((resolve) => {
+      wx.showModal({
+        title: '下载云端数据',
+        content: '这将覆盖本地数据，是否继续？',
+        success: async (res) => {
+          if (!res.confirm) return resolve({ success: false, count: 0 });
           wx.showLoading({ title: '下载中...', mask: true });
 
           const collections = ['courses', 'notes', 'mistakes', 'flashcards'];
@@ -259,18 +261,30 @@ class SmartStorage {
           for (const collection of collections) {
             try {
               const userId = await this.getUserId();
-              const res = await this.db.collection(collection)
-                .where({ userId })
-                .limit(100)
-                .get();
+              // [T07 修复]: 小程序端单次 get() 上限 20 条，按 20 条一批循环直至拉完
+              const BATCH = 20;
+              const docs = [];
+              let offset = 0;
+              // eslint-disable-next-line no-constant-condition
+              while (true) {
+                const pageRes = await this.db.collection(collection)
+                  .where({ userId })
+                  .skip(offset)
+                  .limit(BATCH)
+                  .get();
+                const batch = (pageRes && pageRes.data) || [];
+                docs.push(...batch);
+                if (batch.length < BATCH) break;
+                offset += BATCH;
+              }
 
-              if (res.data && res.data.length > 0) {
-                const dataWithFlag = res.data.map(item => ({
+              if (docs.length > 0) {
+                const dataWithFlag = docs.map(item => ({
                   ...item,
                   cloudSynced: true
                 }));
                 wx.setStorageSync(collection, dataWithFlag);
-                totalDownloaded += res.data.length;
+                totalDownloaded += docs.length;
               }
             } catch (error) {
               console.error(`下载 ${collection} 失败:`, error);
@@ -278,7 +292,7 @@ class SmartStorage {
           }
 
           wx.hideLoading();
-          
+
           wx.showToast({
             title: `已下载 ${totalDownloaded} 条数据`,
             icon: 'success'
@@ -289,17 +303,22 @@ class SmartStorage {
             count: totalDownloaded,
             success: true
           });
-        }
-      }
+          resolve({ success: true, count: totalDownloaded });
+        },
+        fail: () => resolve({ success: false, count: 0 })
+      });
     });
   }
 
   async saveCloud(collection, doc) {
+    // [T07 修复]: 剥离 _id/_openid 等保留字段后再写入，杜绝 doc(id).set({ data }) 含 _id 报错
+    const payload = DB.filterInvalidFields(doc);
+    delete payload._id;
     if (doc._id) {
-      await this.db.collection(collection).doc(doc._id).set({ data: doc });
+      await this.db.collection(collection).doc(doc._id).set({ data: payload });
       return { _id: doc._id };
     } else {
-      const result = await this.db.collection(collection).add({ data: doc });
+      const result = await this.db.collection(collection).add({ data: payload });
       return { _id: result._id };
     }
   }
@@ -327,8 +346,23 @@ class SmartStorage {
     wx.setStorageSync(key, list);
   }
 
-  updateLocal(collection, doc) {
-    this.saveLocal(collection, doc);
+  // [T07 修复]: 兼容 2 参 (collection, doc) 与 3 参 (collection, id, doc) 调用
+  updateLocal(collection, idOrDoc, maybeDoc) {
+    if (maybeDoc !== undefined) {
+      const id = idOrDoc;
+      const list = wx.getStorageSync(collection) || [];
+      const index = list.findIndex(item =>
+        (item._id && item._id === id) ||
+        (item.id && String(item.id) === String(id))
+      );
+      if (index > -1) {
+        list[index] = { ...list[index], ...maybeDoc };
+        wx.setStorageSync(collection, list);
+        return list[index];
+      }
+      return this.saveLocal(collection, maybeDoc);
+    }
+    return this.saveLocal(collection, idOrDoc);
   }
 
   getLocal(collection, id) {
@@ -356,9 +390,9 @@ class SmartStorage {
 
   removeFromLocal(collection, id) {
     let list = wx.getStorageSync(collection) || [];
-    list = list.filter(item => 
-      (item._id && item._id !== id) && 
-      (item.id && item.id !== id)
+    // [T07 修复]: 仅移除 ID 精确匹配的条目，避免缺 _id 或缺 id 的条目被全部误清空
+    list = list.filter(item =>
+      String(item._id || item.id || '') !== String(id || '')
     );
     wx.setStorageSync(collection, list);
   }
@@ -414,6 +448,7 @@ class SmartStorage {
   }
 
   async getStorageStats() {
+    await this.ensureInit();
     const stats = {
       cloud: {
         enabled: this.cloudEnabled,

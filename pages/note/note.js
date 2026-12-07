@@ -341,7 +341,7 @@ Page({
           flashcards: savedCards,
           flashcardCount: savedCards.length,
           updateTime: new Date().toISOString()
-        });
+        }, { partial: true });
         this.setData({ 'note.flashcards': savedCards, 'note.flashcardCount': savedCards.length });
 
         wx.navigateTo({

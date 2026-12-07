@@ -20,6 +20,17 @@ const CloudFirstStorage = {
     return this._initPromise;
   },
 
+  /**
+   * [T02 修复]: 所有读写入口先确保初始化完成，消除冷启动竞态
+   */
+  async ensureReady() {
+    if (this._initPromise) {
+      await this._initPromise;
+    } else {
+      await this.init();
+    }
+  },
+
   async _doInit() {
     try {
       // 监听网络状态
@@ -53,6 +64,7 @@ const CloudFirstStorage = {
    * 直接返回保存的文档（兼容旧代码）
    */
   async save(collection, data) {
+    await this.ensureReady();
     const timestamp = Date.now();
     const isoTime = new Date().toISOString();
     const userId = await this.getUserId();
@@ -111,6 +123,7 @@ const CloudFirstStorage = {
    * 直接返回数据对象（兼容旧代码）
    */
   async get(collection, id) {
+    await this.ensureReady();
     if (this.isOnline && this.isCloudReady && id) {
       try {
         console.log(`☁️ 云端获取: ${collection}/${id}`);
@@ -163,6 +176,7 @@ const CloudFirstStorage = {
    * 视为权威结果覆盖本地缓存（保留未同步新增项），杜绝已删数据复活。
    */
   async list(collection, options = {}) {
+    await this.ensureReady();
     const { where = {}, orderBy = 'updateTime', order = 'desc', limit = 100, skip = 0 } = options;
 
     // 场景1: 在线且云端可用 → 云端查询
@@ -174,6 +188,7 @@ const CloudFirstStorage = {
         const BATCH = 20; // 小程序单次 get() 硬上限
         const all = [];
         let offset = 0;
+        let lastBatchLength = 0;
         while (all.length < limit) {
           let query = this.db.collection(collection).where({ userId, ...where });
           if (orderBy) {
@@ -182,13 +197,19 @@ const CloudFirstStorage = {
           const res = await query.skip(skip + offset).limit(BATCH).get();
           const batch = res.data || [];
           all.push(...batch);
+          lastBatchLength = batch.length;
           if (batch.length < BATCH) break;
           offset += BATCH;
         }
+        const reachedEnd = lastBatchLength < BATCH;
 
-        console.log(`✅ 云端查询成功: ${all.length}条（分批 ${Math.max(1, Math.ceil((offset + BATCH) / BATCH))} 页）`);
-        // 云端快照为权威结果：整表覆盖本地缓存，仅保留未同步的待创建项
-        this.replaceListFromCloud(collection, all, where);
+        console.log(`✅ 云端查询成功: ${all.length}条（reachedEnd=${reachedEnd}）`);
+        // 仅在无过滤、无跳页且实际拉取到末尾时整表覆盖；否则增量合并，避免分页末页清空缓存
+        if (skip === 0 && Object.keys(where).length === 0 && reachedEnd) {
+          this.replaceListFromCloud(collection, all);
+        } else {
+          this.syncListToLocal(collection, all);
+        }
         return all;
       } catch (cloudError) {
         console.error('云端查询失败:', cloudError);
@@ -202,12 +223,13 @@ const CloudFirstStorage = {
 
     // 场景2: 离线 → 本地查询
     console.log(`📱 本地查询: ${collection}`);
-    const localList = this.listFromLocal(collection, where);
+    const localList = this.listFromLocal(collection, where, { orderBy, order, skip, limit });
     return localList;
   },
 
   /**
-   * [H2 修复]: 以云端快照覆盖本地缓存，但保留处于待同步队列中的本地新增项
+   * [T02 修复]: 以云端快照直接覆盖本地缓存（不再走并集合并导致已删数据复活），
+   * 仅保留处于待同步队列中的本地新增项
    */
   replaceListFromCloud(collection, cloudDocs, where = {}) {
     const key = this.getLocalKey(collection);
@@ -221,8 +243,10 @@ const CloudFirstStorage = {
       const id = String(item._id || item.id || '');
       return id && pendingIds.has(id);
     });
-    const merged = [...cloudDocs, ...keptLocal];
-    this.syncListToLocal(collection, merged);
+    const merged = [...cloudDocs, ...keptLocal].sort((a, b) => {
+      return new Date(b.updateTime || 0) - new Date(a.updateTime || 0);
+    });
+    wx.setStorageSync(key, merged);
   },
 
   /**
@@ -230,6 +254,7 @@ const CloudFirstStorage = {
    * 直接返回更新后的文档（兼容旧代码）
    */
   async update(collection, id, data) {
+    await this.ensureReady();
     const doc = this.filterInvalidFields({
       ...data,
       updateTime: new Date().toISOString(),
@@ -239,35 +264,39 @@ const CloudFirstStorage = {
     if (this.isOnline && this.isCloudReady && id) {
       try {
         console.log(`☁️ 云端更新: ${collection}/${id}`);
-        
+
         const docForUpdate = { ...doc };
         delete docForUpdate._id;
-        
+
         await this.db.collection(collection).doc(id).update({ data: docForUpdate });
         console.log(`✅ 云端更新成功`);
-        
+
         const updatedDoc = { ...doc, _id: id };
         this.updateLocal(collection, id, updatedDoc);
-        
+
         return updatedDoc;
       } catch (cloudError) {
         console.error('云端更新失败:', cloudError);
-        
+
         if (this.isNetworkError(cloudError)) {
           console.log('⚠️ 网络错误，降级到本地');
           const localDoc = this.updateLocal(collection, id, { ...doc, _id: id });
+          // [T02 修复]: 本地不存在该文档时兜底落盘，避免返回 null
+          const fallbackDoc = localDoc || this.saveToLocal(collection, { ...doc, _id: id });
           this.markPendingSync(collection, id, doc, 'update');
-          return localDoc;
+          return fallbackDoc;
         } else {
           throw new Error(`云端更新失败: ${cloudError.message}`);
         }
       }
     }
-    
+
     console.log('📴 离线模式，更新本地');
     const localDoc = this.updateLocal(collection, id, { ...doc, _id: id });
+    // [T02 修复]: 本地不存在该文档时兜底落盘，避免返回 null
+    const offlineDoc = localDoc || this.saveToLocal(collection, { ...doc, _id: id });
     this.markPendingSync(collection, id, doc, 'update');
-    return localDoc;
+    return offlineDoc;
   },
 
   /**
@@ -275,6 +304,7 @@ const CloudFirstStorage = {
    * 直接返回 true（兼容旧代码）
    */
   async remove(collection, id) {
+    await this.ensureReady();
     // 场景1: 在线且云端可用 → 云端删除
     if (this.isOnline && this.isCloudReady && id) {
       try {
@@ -323,8 +353,9 @@ const CloudFirstStorage = {
     } else {
       list.unshift(doc);
     }
-    
+
     wx.setStorageSync(key, list);
+    return doc;
   },
 
   getFromLocal(collection, id) {
@@ -336,10 +367,10 @@ const CloudFirstStorage = {
     );
   },
 
-  listFromLocal(collection, where = {}) {
+  listFromLocal(collection, where = {}, options = {}) {
     const key = this.getLocalKey(collection);
     let list = wx.getStorageSync(key) || [];
-    
+
     if (Object.keys(where).length > 0) {
       list = list.filter(item => {
         return Object.keys(where).every(k => {
@@ -348,7 +379,18 @@ const CloudFirstStorage = {
         });
       });
     }
-    
+
+    // [T02 修复]: 本地查询支持排序与分页，避免离线分页拉回重复首批
+    const { orderBy = 'updateTime', order = 'desc', skip = 0, limit = 0 } = options || {};
+    if (orderBy) {
+      list = [...list].sort((a, b) => {
+        const av = new Date(a[orderBy] || 0).getTime() || 0;
+        const bv = new Date(b[orderBy] || 0).getTime() || 0;
+        return order === 'asc' ? av - bv : bv - av;
+      });
+    }
+    const start = Number(skip) || 0;
+    list = list.slice(start, limit ? start + limit : undefined);
     return list;
   },
 
@@ -457,6 +499,19 @@ const CloudFirstStorage = {
       wx.removeStorageSync('pendingSync');
       wx.removeStorageSync('pendingQueue');
       console.log(`🔁 已合并旧待同步队列 ${journal.length} 条`);
+    }
+    // [T02 修复]: 已获得真实身份时，合并无身份期间积压的待认领队列，防止离线数据失踪
+    if (owner !== 'unclaimed' && this.isValidOpenId(owner)) {
+      const unclaimed = wx.getStorageSync('pendingOps_unclaimed') || [];
+      if (unclaimed.length) {
+        const known = new Set(journal.map(op => op.opId));
+        unclaimed.forEach(op => {
+          if (op && op.opId && !known.has(op.opId)) journal.push(op);
+        });
+        wx.setStorageSync(key, journal);
+        wx.removeStorageSync('pendingOps_unclaimed');
+        console.log(`🔁 已合并待认领队列 ${unclaimed.length} 条至 ${key}`);
+      }
     }
     return journal;
   },
@@ -573,6 +628,7 @@ const CloudFirstStorage = {
   _drainRunning: false,
 
   async syncPendingData() {
+    await this.ensureReady();
     if (this._drainRunning) {
       console.log('[sync] drain already running, skip');
       return { ok: false, reason: 'already_running' };
@@ -632,6 +688,12 @@ const CloudFirstStorage = {
     }
 
     this.writeJournal(remaining);
+    // [T04 修复]: 已获得真实身份后，本次已消费的待认领队列随之作废（剩余项已并入 remaining 写回身份分区），
+    // 避免重复重放已应用操作
+    const ownerNow = wx.getStorageSync('dataOwnerOpenId');
+    if (this.isValidOpenId(ownerNow)) {
+      wx.removeStorageSync('pendingOps_unclaimed');
+    }
     wx.hideLoading();
 
     if (successCount > 0) {
@@ -647,13 +709,18 @@ const CloudFirstStorage = {
 
   async _commitOperation(op) {
     const data = op.data || {};
+    // [T02 修复]: 重放前过滤保留字段并剥离 _id，且将无身份期间的 local_user_* 归属改为真实 openId
+    const realUserId = await this.getUserId();
+    const payload = this.filterInvalidFields(data);
+    delete payload._id;
+    if (!this.isValidOpenId(payload.userId) && this.isValidOpenId(realUserId)) {
+      payload.userId = realUserId;
+    }
     if (op.action === 'save') {
-      // 带稳定实体 ID 幂等提交：重复重放为覆盖而非重复建档
-      await this.db.collection(op.collection).doc(op.entityId).set({
-        data: { ...data, _id: op.entityId }
-      });
+      // 带稳定实体 ID 幂等提交：重复重放为覆盖而非重复建档（data 中禁止携带 _id）
+      await this.db.collection(op.collection).doc(op.entityId).set({ data: payload });
     } else if (op.action === 'update') {
-      await this.db.collection(op.collection).doc(op.entityId).update({ data });
+      await this.db.collection(op.collection).doc(op.entityId).update({ data: payload });
     } else if (op.action === 'remove') {
       // [H2 修复]: 删除以墓碑重放，杜绝旧逻辑静默跳过 remove 导致删除丢失
       await this.db.collection(op.collection).doc(op.entityId).remove().catch(err => {
@@ -667,6 +734,7 @@ const CloudFirstStorage = {
   },
 
   async getStorageStats() {
+    await this.ensureReady();
     const stats = {
       cloud: {
         enabled: this.isCloudReady,
